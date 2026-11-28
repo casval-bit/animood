@@ -1,11 +1,10 @@
-// ─── Actions rapides sur un animé (carte de survol de l'appli de bureau) ──────────────────────────────────────────────────────
+// ─── Actions rapides sur un animé (carte de survol ou d'appui long : site, appli de bureau, APK) ─────────────────────────────────────
 // Transitions d'état PURES du profil : chaque fonction reçoit le profil `me` et renvoie un nouveau profil (l'ancien n'est jamais modifié),
 // avec exactement la logique des boutons de la fiche animé et des affiches (QuickActionIcons, components/ui.jsx) :
 //   · vu : `watched` ; · marque-page : statut « watchlist » ; · cœur : `highlights` (les 5 premiers remplissent `favorites`) ;
 //   · note : `ratings[id] = { score, moods }` et l'animé passe en « vu » (comme « Enregistrer » dans la fiche) ;
 //   · statut : comme à l'import MAL, tout statut sauf « à voir » compte comme vu ; « à voir » ne touche pas à `watched` (comme le marque-page).
 // Les écritures (profil, table user_votes) sont faites par l'appelant : ici, aucun réseau.
-import { isDesktopApp } from "./streamingLinks.js";
 
 export const STATUS_CHOICES = ["watching", "completed", "onhold", "dropped", "watchlist"];
 
@@ -96,7 +95,21 @@ export function placeCard(rect, size, view, { gap = 10, top = 92, margin = 12 } 
   return { x, y, side: "over" };
 }
 
+/**
+ * Quand la carte change de taille une fois posée (les infos arrivent, un volet « statut » ou « listes » s'ouvre), elle reste où elle est : le haut ne bouge
+ * pas, elle grandit vers le bas et ne remonte que si elle dépasserait de la fenêtre. (Re-calculer `placeCard` la ferait sauter d'un côté de l'affiche à l'autre,
+ * juste sous le doigt ou la souris.)
+ */
+export function keepCard(prev, size, view, { top = 92, margin = 12 } = {}) {
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  return {
+    x: clamp(prev.x, margin, Math.max(margin, view.w - size.w - margin)),
+    y: clamp(prev.y, top, Math.max(top, view.h - size.h - margin)),
+    side: prev.side,
+  };
+}
+
 // ── Branchement sur les affiches ──────────────────────────────────────────────────────────────────────────────────────────
 const NONE = {};
-/** À étaler sur une affiche : la carte de survol la reconnaît. Vide hors de l'appli de bureau (le DOM du site et de l'APK ne change pas). */
-export const quickProps = (malId) => (isDesktopApp() && Number(malId) > 0 ? { "data-quick-anime": String(Number(malId)) } : NONE);
+/** À étaler sur une affiche : la carte (survol à la souris, appui long au doigt) la reconnaît. Même chose sur le site, l'appli de bureau et l'APK. */
+export const quickProps = (malId) => (Number(malId) > 0 ? { "data-quick-anime": String(Number(malId)) } : NONE);

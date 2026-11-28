@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useApp } from "../context/useApp.js";
 import { useLang } from "../context/useLang.js";
 import { useSound } from "../context/SoundContext.jsx";
@@ -27,12 +27,8 @@ import { GRADIENT_PRIMARY, GRADIENT_TEXT, GLASS, GLASS_STYLE } from "../constant
 import { GlossBars, HudCard, HudTitle, HudChip, HudTabs } from "./profileHud.jsx";
 import { useHudCss } from "./hudCss.js";
 import { ProfileListsDesktop } from "./ProfileListsDesktop.jsx";
-import { ProfileStatsDesktop } from "./ProfileStatsDesktop.jsx";
+import { ProfileStats } from "./ProfileStats.jsx";
 import { withAlpha } from "../utils/withAlpha.js";
-import { SHARE_TICKET_I18N } from "../constants/shareTicketI18n.js";
-
-// Ticket de profil à partager (appli de bureau) : chargé seulement quand on l'ouvre (il embarque html2canvas pour l'export en image)
-const ShareTicketModal = lazy(() => import("../components/ShareTicketModal.jsx").then((m) => ({ default: m.ShareTicketModal })));
 
 // ─── PERSONAL MOOD RADAR ──────────────────────────────────────────────────────
 function PersonalMoodRadar({ ratings, watched, bare = false }) {
@@ -133,232 +129,6 @@ function TopGenres({ watched }) {
 }
 
 const getTabs = (t) => [{id:"profile",label:t.tabProfile},{id:"journal",label:t.tabJournal},{id:"lists",label:t.tabLists},{id:"posts",label:t.tabPosts},{id:"stats",label:t.tabStats}];
-
-// ─── STATS TAB ────────────────────────────────────────────────────────────────
-const MOOD_META_STATS = {
-  emotional:{emoji:"💔",color:"#A78BFA",label:"Emotional"},
-  happy:    {emoji:"✨",color:"#FFD93D",label:"Happy"},
-  hype:     {emoji:"⚡",color:"#F97316",label:"Hype"},
-  dark:     {emoji:"🩸",color:"#EF4444",label:"Dark"},
-  chill:    {emoji:"🌿",color:"#34D399",label:"Chill"},
-  twisted:  {emoji:"🌀",color:"#06B6D4",label:"Twisted"},
-  in_love:  {emoji:"🌸",color:"#F9A8D4",label:"In Love"},
-  thrills:  {emoji:"🎢",color:"#FB923C",label:"Thrills"},
-};
-
-function StatBars({ items, color, sortKey, onToggleSort }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const sorted = [...items].sort((a,b) => sortKey==="avg"
-    ? (parseFloat(b.avg)||0) - (parseFloat(a.avg)||0)
-    : b.count - a.count
-  );
-  const max = Math.max(...sorted.map(x => sortKey==="avg" ? parseFloat(x.avg)||0 : x.count), 1);
-  return (
-    <div>
-      <div className="flex justify-end mb-2 gap-1">
-        {["count","avg"].map(k => (
-          <button key={k} onClick={()=>onToggleSort(k)}
-            className="text-[9px] px-2 py-0.5 rounded-full font-bold transition"
-            style={{background:sortKey===k?"rgba(var(--ac-7c3aed),0.3)":"rgba(255,255,255,0.05)",
-                    color:sortKey===k?"rgb(var(--ac-c084fc))":"var(--text-4)"}}>
-            {k==="count"?t.sortCount:t.sortAvgRating}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-col gap-2">
-        {sorted.map(item => {
-          const val = sortKey==="avg" ? parseFloat(item.avg)||0 : item.count;
-          return (
-            <div key={item.name}>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-slate-300 font-semibold truncate max-w-[60%]">{item.name}</span>
-                <span className="text-slate-500 shrink-0 ml-2">
-                  {sortKey==="avg"
-                    ? (item.avg ? `★${item.avg} · ${item.count}` : item.count)
-                    : (item.count + (item.avg ? ` · ★${item.avg}` : ""))}
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-white/6 overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-500"
-                  style={{width:`${(val/max)*100}%`, background:color}}/>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function YearCurve({ data }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  if(!data?.length) return null;
-  const W = 600, H = 160, PAD = 32;
-  const years = data.map(d=>d.year);
-  const avgs  = data.map(d=>d.avg);
-  const minY = Math.floor(Math.min(...avgs) - 0.5);
-  const maxY = Math.ceil(Math.max(...avgs) + 0.5);
-  const minX = Math.min(...years), maxX = Math.max(...years);
-  const toX = y => PAD + ((y - minX) / Math.max(maxX - minX, 1)) * (W - PAD*2);
-  const toY = v => H - PAD - ((v - minY) / Math.max(maxY - minY, 1)) * (H - PAD*2);
-  // Smooth bezier path
-  const pts = data.map(d => [toX(d.year), toY(d.avg)]);
-  let path = `M ${pts[0][0]} ${pts[0][1]}`;
-  for(let i=1; i<pts.length; i++) {
-    const cpx = (pts[i-1][0] + pts[i][0]) / 2;
-    path += ` C ${cpx} ${pts[i-1][1]} ${cpx} ${pts[i][1]} ${pts[i][0]} ${pts[i][1]}`;
-  }
-  // Y grid lines
-  const gridY = [];
-  for(let v = Math.ceil(minY); v <= Math.floor(maxY); v++) gridY.push(v);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{maxHeight:160}}>
-      {gridY.map(v => (
-        <g key={v}>
-          <line x1={PAD} x2={W-PAD} y1={toY(v)} y2={toY(v)} stroke="rgba(255,255,255,0.06)" strokeWidth="1"/>
-          <text x={PAD-4} y={toY(v)+4} textAnchor="end" fontSize="8" fill="rgba(148,163,184,0.6)">{v}</text>
-        </g>
-      ))}
-      <path d={path} fill="none" stroke="rgb(var(--ac-7c3aed))" strokeWidth="2" strokeLinejoin="round"/>
-      <path d={path + ` L ${pts[pts.length-1][0]} ${H-PAD} L ${pts[0][0]} ${H-PAD} Z`}
-        fill="rgba(var(--ac-7c3aed),0.1)" strokeWidth="0"/>
-      {data.map((d,i) => (
-        <circle key={i} cx={toX(d.year)} cy={toY(d.avg)} r="3"
-          fill="rgb(var(--ac-7c3aed))" stroke="rgb(var(--ac-c084fc))" strokeWidth="1.5">
-          <title>{t.yearTooltip(d.year, d.avg, d.count)}</title>
-        </circle>
-      ))}
-      {/* X axis labels — every 5 years */}
-      {data.filter(d=>d.year%5===0).map(d=>(
-        <text key={d.year} x={toX(d.year)} y={H-4} textAnchor="middle" fontSize="8" fill="rgba(148,163,184,0.5)">{d.year}</text>
-      ))}
-    </svg>
-  );
-}
-
-function StatsTab({ statsData, ratings, watched }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const [genreSort,    setGenreSort]    = useState("count");
-  const [studioSort,   setStudioSort]   = useState("count");
-  const [vaSort,       setVaSort]       = useState("count");
-  const [directorSort, setDirectorSort] = useState("count");
-  const [moodSort,     setMoodSort]     = useState("count");
-
-  const rated = Object.keys(ratings).map(Number);
-  const moodItems = statsData.moodAvgData || [];
-
-  return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      {/* Compteurs globaux */}
-      <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          {l:t.statAnimeWatchedTV, v: watched.length},
-          {l:t.statEpisodesWatched,v: statsData.totalEpisodes.toLocaleString()},
-          {l:t.statAnimeRated,     v: rated.length},
-          {l:t.statAvgRating,      v: rated.length
-            ? (rated.reduce((a,id)=>a+(ratings[id]?.score||0),0)/rated.length).toFixed(2) : "—"},
-        ].map(s => (
-          <div key={s.l} className="rounded-xl border border-white/6 bg-white/3 p-4 text-center">
-            <div className="text-2xl font-black text-violet-400">{s.v}</div>
-            <div className="mt-1 text-[10px] text-slate-500">{s.l}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Histogramme des notes */}
-      <div className="lg:col-span-2">
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.ratingDistribution}</div>
-        <div className="rounded-2xl border border-white/6 bg-white/3 p-4">
-          <ScoreChart ratings={ratings}/>
-        </div>
-      </div>
-
-      {/* Courbe note par année */}
-      {statsData.yearCurve?.length > 1 && (
-        <div className="lg:col-span-2">
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.avgRatingByYear}</div>
-          <div className="rounded-2xl border border-white/6 bg-white/3 p-4">
-            <YearCurve data={statsData.yearCurve}/>
-          </div>
-        </div>
-      )}
-
-      {/* Top Genres */}
-      <div>
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎌 Top Genres</div>
-        <StatBars items={statsData.topGenres} color="linear-gradient(90deg,rgb(var(--ac-7c3aed)),rgb(var(--ac-4f46e5)))"
-          sortKey={genreSort} onToggleSort={setGenreSort}/>
-      </div>
-
-      {/* Top Studios */}
-      <div>
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎬 Top Studios</div>
-        <StatBars items={statsData.topStudios} color="linear-gradient(90deg,rgb(var(--ac-ec4899)),#f97316)"
-          sortKey={studioSort} onToggleSort={setStudioSort}/>
-      </div>
-
-      {/* Top Voice Actors */}
-      {statsData.topVAs?.length > 0 && (
-        <div>
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎙️ Top Voice Actors</div>
-          <StatBars items={statsData.topVAs} color="linear-gradient(90deg,#34d399,#06b6d4)"
-            sortKey={vaSort} onToggleSort={setVaSort}/>
-        </div>
-      )}
-
-      {/* Top Directors */}
-      {statsData.topDirectors?.length > 0 && (
-        <div>
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎬 Top Réalisateurs</div>
-          <StatBars items={statsData.topDirectors} color="linear-gradient(90deg,#f59e0b,#ef4444)"
-            sortKey={directorSort} onToggleSort={setDirectorSort}/>
-        </div>
-      )}
-
-      {/* Moods */}
-      {moodItems.length > 0 && (
-        <div>
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.dominantMoods}</div>
-          <div className="flex justify-end mb-2 gap-1">
-            {["count","avg"].map(k => (
-              <button key={k} onClick={()=>setMoodSort(k)}
-                className="text-[9px] px-2 py-0.5 rounded-full font-bold transition"
-                style={{background:moodSort===k?"rgba(var(--ac-7c3aed),0.3)":"rgba(255,255,255,0.05)",
-                        color:moodSort===k?"rgb(var(--ac-c084fc))":"var(--text-4)"}}>
-                {k==="count"?t.moodSortCount:t.moodSortAvg}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-col gap-2">
-            {[...moodItems].sort((a,b) => moodSort==="avg" ? b.avg-a.avg : b.count-a.count).map(item => {
-              const val = moodSort==="avg" ? item.avg : item.count;
-              const max = Math.max(...moodItems.map(x => moodSort==="avg" ? x.avg : x.count), 1);
-              return (
-                <div key={item.key}>
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="text-slate-300 font-semibold">{MOOD_META_STATS[item.key]?.emoji} {MOOD_META_STATS[item.key]?.label}</span>
-                    <span className="text-slate-500">
-                      {moodSort==="count"
-                        ? t.moodStatCount(item.count, item.avg)
-                        : t.moodStatAvg(item.avg, item.count)}
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-white/6 overflow-hidden">
-                    <div className="h-full rounded-full transition-all duration-500"
-                      style={{width:`${(val/max)*100}%`, background:MOOD_META_STATS[item.key]?.color||"rgb(var(--ac-7c3aed))"}}/>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── PROFILE POST CARD ────────────────────────────────────────────────────────
 function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false }) {
@@ -859,7 +629,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const { lang } = useLang();
   const { playSound } = useSound();
   const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const tt = SHARE_TICKET_I18N[lang] || SHARE_TICKET_I18N.fr;
   const desktop = isDesktopApp();
   const hud = true; // style « HUD » des onglets Journal / Listes / Posts / Stats : appli de bureau ET site web
   const AVATAR = 132; // photo de profil (les cadres s'adaptent à cette taille)
@@ -909,7 +678,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   });
   const [showSpotlightPicker, setShowSpotlightPicker] = useState(false);
   const [showFramePicker, setShowFramePicker] = useState(false);
-  const [ticketOpen, setTicketOpen] = useState(false);
   const gamePts = useGamePoints(desktop ? null : myUsername); // desktop : le total est déjà lu par le HudPanel
   // « En boucle » est synchronisé site <-> appli de bureau via la colonne profiles.spotlight
   // (supabase/profile_spotlight.sql, à exécuter une fois). Sans la colonne : mémorisation locale seulement.
@@ -1036,9 +804,9 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
         const moodTotals = {}; const moodDominantCount = {}; const moodScores = {}; let moodCount = 0;
         MOOD_KEYS.forEach(k => { moodTotals[k] = 0; moodDominantCount[k] = 0; moodScores[k] = []; });
         let totalEpisodes = 0;
-        // Nouvelles stats (affichage bureau) : formats, temps de visionnage, écart avec la note de la communauté
+        // Formats, temps de visionnage, écart avec la note de la communauté (onglet Stats, site web et appli de bureau)
         const typeCounts = {}; let totalMinutes = 0; const deltaRows = [];
-        const popRows = []; // rang de popularité MAL de chaque animé vu (carte « grand public ou de niche », appli de bureau)
+        const popRows = []; // rang de popularité MAL de chaque animé vu (carte « grand public ou de niche »)
         const durMinutes = (a) => {
           const m = String(a.duration||"").toLowerCase();
           const h = /(\d+)\s*hr/.exec(m), mn = /(\d+)\s*min/.exec(m);
@@ -1409,15 +1177,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
               <span className="text-[13px] font-black text-slate-100">{followingCount}</span>
               <span className="text-[11px] text-slate-500">{t.followingLabel(followingCount)}</span>
             </button>
-            {desktop && (
-              <>
-                <div className="w-px h-3 bg-white/10"/>
-                <button type="button" onClick={() => { playSound("click"); setTicketOpen(true); }} data-ticket-open="profile" title={tt.buttonTitleProfile}
-                  className="flex items-center gap-1 text-[11px] font-bold text-slate-400 transition hover:text-violet-300">
-                  <span aria-hidden="true">🎟️</span>{tt.button}
-                </button>
-              </>
-            )}
           </div>
         </div>
 
@@ -1993,9 +1752,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
         ) : !statsData ? (
           <EmptyState emoji="📊" title={t.noStatsTitle} />
         ) : (
-          hud
-            ? <ProfileStatsDesktop statsData={statsData} ratings={me.ratings} watched={me.watched} statuses={me.statuses||{}} onOpenDetail={onOpenDetail} username={myUsername}/>
-            : <StatsTab statsData={statsData} ratings={me.ratings} watched={me.watched}/>
+          <ProfileStats statsData={statsData} ratings={me.ratings} watched={me.watched} statuses={me.statuses||{}} onOpenDetail={onOpenDetail} username={myUsername}/>
         )
       )}
 
@@ -2013,11 +1770,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
       )}
       {followListMode && (
         <FollowListModal username={myUsername} mode={followListMode} onClose={() => setFollowListMode(null)} onOpenUser={onOpenUser} />
-      )}
-      {ticketOpen && desktop && (
-        <Suspense fallback={null}>
-          <ShareTicketModal kind="profile" badge={activeBadge} onClose={() => setTicketOpen(false)} />
-        </Suspense>
       )}
     </div>
   );

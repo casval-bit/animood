@@ -1,4 +1,4 @@
-// ─── Textes des stats en plus (onglet Stats du profil, appli de bureau) : goût « de niche », santé de la watchlist, calendrier d'activité ───────
+// ─── Textes des cartes « grand public ou de niche », « watchlist » et « activité » de l'onglet Stats du profil (site et appli de bureau) ──────────
 // Mêmes clés en français et en anglais (tests/statsExtras.test.mjs le vérifie).
 const plural = (n, one, many) => (n > 1 ? many : one);
 const fmt = (n) => Number(n).toLocaleString("fr-FR");
@@ -9,7 +9,7 @@ export const STATS_EXTRAS_I18N = {
     loading: "Chargement…",
     // ── Obscurité du goût
     obscTitle: "Grand public ou de niche ?",
-    obscHint: "d'après le rang de popularité MyAnimeList de tes animés vus",
+    obscHint: "D'après le rang de popularité MyAnimeList de tes animés vus.",
     obscLevels: ["Grand public", "Populaire", "Équilibré", "Curieux", "De niche"],
     obscSentences: [
       "Tu regardes surtout les grands classiques que tout le monde connaît.",
@@ -22,8 +22,6 @@ export const STATS_EXTRAS_I18N = {
     obscMedian: (rank) => `Rang médian : n° ${fmt(rank)}`,
     obscScore: (score) => `${score}/100`,
     obscCount: (n) => `${fmt(n)} ${plural(n, "animé pris en compte", "animés pris en compte")}`,
-    obscBandsTitle: "Où se situent tes animés",
-    obscBands: ["Top 100", "101 à 1 000", "1 001 à 5 000", "Au-delà de 5 000"],
     obscMostPopular: "Tes plus grands classiques",
     obscMostObscure: "Tes pépites les plus confidentielles",
     obscRank: (n) => `n° ${fmt(n)}`,
@@ -31,8 +29,8 @@ export const STATS_EXTRAS_I18N = {
     obscEmpty: "Regarde quelques animés pour découvrir où se situe ton goût.",
     // ── Santé de la watchlist
     wlTitle: "Santé de ta watchlist",
-    wlHint: "durée estimée de tout ce qu'il te reste à voir",
-    wlCount: "À voir", wlHours: "Heures", wlQuickShort: "Coups rapides", wlMarathonShort: "Marathons",
+    wlHint: "Durée estimée de tout ce qu'il te reste à voir.",
+    wlCount: "Animés à voir", wlHours: "Heures à regarder",
     wlClear: "Tout voir en…",
     wlPace: (h) => `à ${String(h).replace(".", ",")} h par jour`,
     wlQuick: "À regarder d'abord",
@@ -46,9 +44,10 @@ export const STATS_EXTRAS_I18N = {
     wlNoQuick: "Rien de court dans ta watchlist.",
     // ── Calendrier d'activité
     actTitle: "Calendrier d'activité",
-    actHint: "une case = un jour · chaque animé compte au jour de ta dernière note",
-    actCurrent: "Série en cours", actLongest: "Plus longue série", actActive: "Jours actifs", actBest: "Meilleur jour",
-    actDays: (n) => `${fmt(n)} ${plural(n, "jour", "jours")}`,
+    actHint: "Une case = un jour · chaque animé compte au jour de ta dernière note.",
+    actCurrent: "Série en cours", actLongest: "Plus longue série", actActive: "Jours actifs",
+    actUnitStreak: (n) => plural(n, "jour d'affilée", "jours d'affilée"), actUnitActive: (n) => plural(n, "jour avec une note", "jours avec une note"),
+    actBestDay: (n, day) => `Ton record : ${n} ${plural(n, "note", "notes")} le ${day}.`,
     actWeekdaysTitle: "Tes jours préférés",
     actWeekdays: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
     actWeekdaysFull: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
@@ -60,12 +59,12 @@ export const STATS_EXTRAS_I18N = {
     actEmpty: "Pas encore de note datée : note un animé pour démarrer ton calendrier.",
     actFailed: "Impossible de lire ton historique de notes pour l'instant.",
     actTruncated: (n) => `Seules tes ${fmt(n)} notes les plus récentes sont prises en compte.`,
-    actStreakHint: "une série continue tant que tu notes au moins un animé par jour",
+    actStreakHint: "Une série continue tant que tu notes au moins un animé par jour.",
   },
   en: {
     loading: "Loading…",
     obscTitle: "Mainstream or niche?",
-    obscHint: "based on the MyAnimeList popularity rank of the anime you've watched",
+    obscHint: "Based on the MyAnimeList popularity rank of the anime you've watched.",
     obscLevels: ["Mainstream", "Popular", "Balanced", "Curious", "Niche"],
     obscSentences: [
       "You mostly watch the big classics everyone knows.",
@@ -78,16 +77,14 @@ export const STATS_EXTRAS_I18N = {
     obscMedian: (rank) => `Median rank: #${fmtEn(rank)}`,
     obscScore: (score) => `${score}/100`,
     obscCount: (n) => `${fmtEn(n)} anime counted`,
-    obscBandsTitle: "Where your anime sit",
-    obscBands: ["Top 100", "101 to 1,000", "1,001 to 5,000", "Beyond 5,000"],
     obscMostPopular: "Your biggest classics",
     obscMostObscure: "Your most obscure gems",
     obscRank: (n) => `#${fmtEn(n)}`,
     obscIndicative: "Indicative result: few anime have a known rank.",
     obscEmpty: "Watch a few anime to find out where your taste sits.",
     wlTitle: "Watchlist health",
-    wlHint: "estimated length of everything left to watch",
-    wlCount: "To watch", wlHours: "Hours", wlQuickShort: "Quick wins", wlMarathonShort: "Marathons",
+    wlHint: "Estimated length of everything left to watch.",
+    wlCount: "Anime to watch", wlHours: "Hours to watch",
     wlClear: "Watch it all in…",
     wlPace: (h) => `at ${h} h a day`,
     wlQuick: "Watch these first",
@@ -100,9 +97,10 @@ export const STATS_EXTRAS_I18N = {
     wlPartial: "Some entries couldn't be loaded: the totals are partial.",
     wlNoQuick: "Nothing short in your watchlist.",
     actTitle: "Activity calendar",
-    actHint: "one square = one day · each anime counts on the day you last rated it",
-    actCurrent: "Current streak", actLongest: "Longest streak", actActive: "Active days", actBest: "Best day",
-    actDays: (n) => `${fmtEn(n)} ${plural(n, "day", "days")}`,
+    actHint: "One square = one day · each anime counts on the day you last rated it.",
+    actCurrent: "Current streak", actLongest: "Longest streak", actActive: "Active days",
+    actUnitStreak: (n) => plural(n, "day in a row", "days in a row"), actUnitActive: (n) => plural(n, "day with a rating", "days with a rating"),
+    actBestDay: (n, day) => `Your record: ${n} ${plural(n, "rating", "ratings")} on ${day}.`,
     actWeekdaysTitle: "Your favourite days",
     actWeekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     actWeekdaysFull: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -114,6 +112,6 @@ export const STATS_EXTRAS_I18N = {
     actEmpty: "No dated rating yet: rate an anime to start your calendar.",
     actFailed: "Couldn't read your rating history right now.",
     actTruncated: (n) => `Only your ${fmtEn(n)} most recent ratings are counted.`,
-    actStreakHint: "a streak continues as long as you rate at least one anime a day",
+    actStreakHint: "A streak continues as long as you rate at least one anime a day.",
   },
 };

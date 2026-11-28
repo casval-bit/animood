@@ -1,6 +1,6 @@
-// Tests de la carte de survol des affiches (appli de bureau) : changements du profil (vu, highlight, watchlist, statut, note, listes),
-// minutage du survol (arrêt, passage d'une affiche à l'autre, délai de grâce), position de la carte, faits sur un animé, requête user_votes,
-// et branchement (marqueurs data-quick-anime absents du site web, hôte monté uniquement dans l'appli de bureau).
+// Tests de la carte des affiches (survol à la souris, appui long au doigt ; site, appli de bureau et APK) : changements du profil (vu, highlight,
+// watchlist, statut, note, listes), minutage du survol (arrêt, passage d'une affiche à l'autre, délai de grâce, ouverture immédiate), position de la
+// carte, faits sur un animé, requête user_votes, et branchement (marqueurs data-quick-anime et hôte monté partout, écoute de la souris et du doigt).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,11 +9,11 @@ import { fileURLToPath } from "node:url";
 import {
   STATUS_CHOICES, hasWatched, isOnWatchlist, isHighlighted, scoreOf, statusOf, listsContaining,
   withWatchedToggled, withWatchlistToggled, withHighlightToggled, withStatus, withRating, withListToggled,
-  STAR_COUNT, scoreForStar, starFills, placeCard, quickProps,
+  STAR_COUNT, scoreForStar, starFills, placeCard, keepCard, quickProps,
 } from "../src/utils/quickActions.js";
 import { createHoverIntent } from "../src/utils/hoverIntent.js";
 import {
-  episodeMinutes, totalMinutes, genreNames, studioNames, yearOf, decadeOf, popularityRank, posterOf, formatHours,
+  episodeMinutes, totalMinutes, genreNames, studioNames, yearOf, decadeOf, popularityRank, posterOf, formatHours, formatRuntime,
 } from "../src/utils/animeFacts.js";
 import { userScoreRequest } from "../src/utils/userVoteRequest.js";
 import { QUICK_CARD_I18N } from "../src/constants/quickCardI18n.js";
@@ -226,7 +226,7 @@ test("survol : quitter l'affiche ferme après 180 ms ; rejoindre la carte ou rev
   assert.equal(c.clock.pending(), 0);
 });
 
-test("survol : fermeture immédiate (défilement, clic, Échap) et arrêt définitif", () => {
+test("survol : fermeture immédiate (défilement, fenêtre qui perd le focus…) et arrêt définitif", () => {
   const { clock, log, intent } = harness();
   intent.overTarget("A"); clock.tick(380);
   intent.hideNow();
@@ -250,11 +250,105 @@ test("survol : ouvrir une nouvelle affiche pendant qu'une autre attend ne garde 
   assert.deepEqual(log, ["show:B"]);
 });
 
+test("survol : ouverture immédiate (appui long au doigt) — sans attendre, annule l'attente en cours, reste ouverte, se ferme comme les autres", () => {
+  const { clock, log, intent } = harness();
+  intent.overTarget("A"); clock.tick(100);
+  intent.showNow("B");                                                 // l'attente de A est abandonnée
+  assert.deepEqual(log, ["show:B"]);
+  assert.equal(intent.current(), "B");
+  clock.tick(5000);
+  assert.deepEqual(log, ["show:B"], "A ne s'ouvre jamais, B ne se ferme pas toute seule");
+  intent.showNow("B");                                                 // déjà ouverte : rien de plus
+  assert.deepEqual(log, ["show:B"]);
+  intent.showNow("C");                                                 // une autre affiche : la carte change, sans se fermer entre les deux
+  assert.deepEqual(log, ["show:B", "show:C"]);
+  intent.hideNow();
+  assert.deepEqual(log, ["show:B", "show:C", "hide"]);
+  intent.hideNow();
+  assert.deepEqual(log, ["show:B", "show:C", "hide"]);
+
+  const b = harness();                                                 // la souris vient de quitter l'affiche (fermeture en attente), puis appui long : elle reste
+  b.intent.overTarget("A"); b.clock.tick(380); b.intent.leave(); b.clock.tick(100);
+  b.intent.showNow("A"); b.clock.tick(5000);
+  assert.deepEqual(b.log, ["show:A"]);
+  assert.equal(b.clock.pending(), 0);
+
+  const c = harness();                                                 // ouverture immédiate puis arrêt définitif : plus aucun appel
+  c.intent.showNow("A"); c.intent.leave(); c.intent.dispose(); c.clock.tick(5000);
+  assert.deepEqual(c.log, ["show:A"]);
+  assert.equal(c.clock.pending(), 0);
+});
+
 test("survol : les délais se règlent", () => {
   const { clock, log, intent } = harness({ dwell: 50, switchDelay: 10, hideDelay: 20 });
   intent.overTarget("A"); clock.tick(50);
   intent.leave(); clock.tick(20);
   assert.deepEqual(log, ["show:A", "hide"]);
+});
+
+test("survol : carte écartée (clic, Échap, ouverture de la fiche) — fermée tout de suite, et rien ne se rouvre sous un pointeur resté immobile ; le survol reprend dès que la souris a bougé de 6 px", () => {
+  const { clock, log, intent } = harness();
+  intent.overTarget("A"); clock.tick(380);
+  intent.dismiss(100, 100);
+  assert.deepEqual(log, ["show:A", "hide"]);
+  assert.equal(intent.isOpen(), false);
+  assert.equal(intent.isQuiet(), true);
+  intent.overTarget("B"); clock.tick(5000);                            // le navigateur renvoie une « entrée » sur l'affiche que la carte cachait : le pointeur n'a pas bougé
+  assert.deepEqual(log, ["show:A", "hide"], "rien ne s'ouvre sous un pointeur immobile");
+  assert.equal(clock.pending(), 0, "…et aucun minuteur ne reste en attente");
+  assert.equal(intent.moved(103, 102), false, "3,6 px : encore immobile");
+  assert.equal(intent.isQuiet(), true);
+  assert.equal(intent.moved(104, 105), true, "6,4 px : le survol reprend (une seule fois)");
+  assert.equal(intent.isQuiet(), false);
+  assert.equal(intent.moved(300, 300), false, "plus de mode calme : rien à signaler");
+  intent.overTarget("B"); clock.tick(380);
+  assert.deepEqual(log, ["show:A", "hide", "show:B"]);
+
+  const wait = harness();                                              // une carte en attente d'ouverture est annulée aussi
+  wait.intent.overTarget("A"); wait.clock.tick(200);
+  wait.intent.dismiss(5, 5); wait.clock.tick(5000);
+  assert.deepEqual(wait.log, []);
+  assert.equal(wait.clock.pending(), 0);
+
+  const far = harness({ quietDistance: 20 });                          // la distance se règle
+  far.intent.dismiss(0, 0);
+  assert.equal(far.intent.moved(15, 0), false);
+  assert.equal(far.intent.moved(20, 0), true);
+});
+
+test("survol : écarter la carte sans position connue (au clavier, au doigt) ne rend pas le survol muet ; l'ouverture immédiate au doigt et l'arrêt le remettent à zéro", () => {
+  const a = harness();
+  a.intent.overTarget("A"); a.clock.tick(380);
+  a.intent.dismiss(NaN, NaN);
+  assert.equal(a.intent.isQuiet(), false);
+  a.intent.overTarget("A"); a.clock.tick(380);
+  assert.deepEqual(a.log, ["show:A", "hide", "show:A"]);
+
+  const b = harness();                                                 // appui long : un geste voulu, il ouvre même si la souris était « au calme »
+  b.intent.dismiss(10, 10);
+  b.intent.showNow("A");
+  assert.deepEqual(b.log, ["show:A"]);
+  assert.equal(b.intent.isQuiet(), false);
+
+  const c = harness();
+  c.intent.dismiss(10, 10); c.intent.dispose();
+  assert.equal(c.intent.isQuiet(), false);
+});
+
+test("survol : canShow — une affiche qui n'est plus sous le pointeur (cachée par une fenêtre ouverte entre-temps) ne s'ouvre pas ; une carte déjà ouverte se ferme comme si on avait quitté l'affiche", () => {
+  const covered = new Set();
+  const { clock, log, intent } = harness({ canShow: (t) => !covered.has(t) });
+  intent.overTarget("A"); covered.add("A"); clock.tick(5000);
+  assert.deepEqual(log, [], "A est cachée au moment de s'ouvrir : rien");
+  assert.equal(clock.pending(), 0);
+  covered.clear();
+  intent.overTarget("A"); clock.tick(380);                             // plus cachée : elle s'ouvre
+  assert.deepEqual(log, ["show:A"]);
+  intent.overTarget("B"); covered.add("B"); clock.tick(120);           // carte de A ouverte ; B est cachée au moment du changement
+  assert.deepEqual(log, ["show:A"]);
+  clock.tick(180);
+  assert.deepEqual(log, ["show:A", "hide"], "la carte de A se ferme après le délai de grâce");
+  assert.equal(clock.pending(), 0);
 });
 
 // ── Position de la carte ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -288,6 +382,28 @@ test("position : jamais sous l'en-tête (92 px) ni hors de la fenêtre, en bas c
 });
 
 // ── Faits sur un animé ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+test("position : la carte déjà posée ne saute pas quand sa taille change — le haut reste, elle grandit vers le bas, ne remonte que pour rester dans la fenêtre", () => {
+  const placed = placeCard(rect(100, 300), SIZE, VIEW);
+  assert.equal(placed.side, "right");
+  const same = keepCard(placed, SIZE, VIEW);
+  assert.deepEqual(same, placed, "même taille : rien ne bouge");
+  const taller = keepCard(placed, { w: 372, h: 420 }, VIEW);
+  assert.equal(taller.y, placed.y, "plus haute, avec de la place en bas : le haut ne bouge pas");
+  assert.equal(taller.x, placed.x);
+  assert.equal(taller.side, "right");
+  const lowest = keepCard({ x: 300, y: 600, side: "right" }, { w: 372, h: 420 }, VIEW);
+  assert.equal(lowest.y, 800 - 420 - 12, "elle remonte juste assez pour rester dans la fenêtre");
+  assert.equal(keepCard({ x: 300, y: 120, side: "left" }, { w: 372, h: 5000 }, VIEW).y, 92, "plus haute que la fenêtre : collée sous l'en-tête");
+  const narrow = keepCard({ x: 300, y: 200, side: "over" }, { w: 336, h: 300 }, { w: 360, h: 740 });
+  assert.equal(narrow.x, 12, "trop à droite pour la fenêtre : recalée avec 12 px de marge");
+  assert.equal(narrow.side, "over", "le côté ne change pas");
+  // petite fenêtre (téléphone) : la carte posée par-dessus l'affiche reste dans l'écran
+  const phone = placeCard(rect(16, 447, 111, 280), { w: 366, h: 303 }, { w: 390, h: 844 });
+  assert.equal(phone.side, "over");
+  assert.ok(phone.x >= 12 && phone.x + 366 <= 390 - 12 + 0.5, `x ${phone.x}`);
+  assert.ok(phone.y >= 92 && phone.y + 303 <= 844 - 12 + 0.5, `y ${phone.y}`);
+});
+
 test("durée : « 24 min per ep », « 1 hr 50 min », durée absente ou absurde", () => {
   assert.equal(episodeMinutes({ duration: "24 min per ep" }), 24);
   assert.equal(episodeMinutes({ duration: "1 hr 50 min" }), 110);
@@ -326,13 +442,18 @@ test("faits : genres, studios, année, décennie, popularité et affiche, quelle
   assert.equal(posterOf({}), null);
 });
 
-test("heures : « 311 h » jusqu'à 48 h, puis « 13 j 7 h »", () => {
+test("heures et durées : « 311 h » jusqu'à 48 h, puis « 13 j 7 h » ; film « 1 h 50 »", () => {
   assert.equal(formatHours(0), "—");
   assert.equal(formatHours(90), "2 h");
   assert.equal(formatHours(60 * 47), "47 h");
   assert.equal(formatHours(60 * 48), "2 j 0 h");
   assert.equal(formatHours(60 * 319), "13 j 7 h");
   assert.equal(formatHours(60 * 319, "en"), "13d 7h");
+  assert.equal(formatRuntime(110, "fr"), "1 h 50"); assert.equal(formatRuntime(110, "en"), "1h 50m");
+  assert.equal(formatRuntime(120, "fr"), "2 h"); assert.equal(formatRuntime(120, "en"), "2h");
+  assert.equal(formatRuntime(65, "fr"), "1 h 05");
+  assert.equal(formatRuntime(45), "45 min");
+  for (const none of [0, -3, null, undefined, "x", NaN]) assert.equal(formatRuntime(none), null, String(none));
 });
 
 // ── Note dans user_votes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -356,29 +477,29 @@ test("user_votes : la note s'enregistre comme dans la fiche (fusion, humeurs con
 });
 
 // ── Branchement ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("marqueur d'affiche : posé dans l'appli de bureau seulement (le DOM du site web et de l'APK ne change pas)", () => {
+test("marqueur d'affiche : posé partout — site, appli de bureau et APK (c'est l'hôte qui décide souris ou doigt)", () => {
   const had = Object.getOwnPropertyDescriptor(globalThis, "window");
   try {
-    delete globalThis.window;
-    assert.deepEqual(quickProps(5), {});
-    globalThis.window = { animood: { isDesktop: false } };
-    assert.deepEqual(quickProps(5), {});
-    globalThis.window = { animood: { isDesktop: true } };
-    assert.deepEqual(quickProps(5), { "data-quick-anime": "5" });
-    assert.deepEqual(quickProps("12"), { "data-quick-anime": "12" });
-    assert.deepEqual(quickProps(0), {});
-    assert.deepEqual(quickProps(undefined), {});
-    assert.deepEqual(quickProps("abc"), {});
+    for (const w of [undefined, { animood: { isDesktop: false } }, { animood: { isDesktop: true } }]) {
+      if (w) globalThis.window = w; else delete globalThis.window;
+      assert.deepEqual(quickProps(5), { "data-quick-anime": "5" });
+      assert.deepEqual(quickProps("12"), { "data-quick-anime": "12" });
+      assert.deepEqual(quickProps(0), {});
+      assert.deepEqual(quickProps(undefined), {});
+      assert.deepEqual(quickProps("abc"), {});
+    }
   } finally {
     if (had) Object.defineProperty(globalThis, "window", had); else delete globalThis.window;
   }
 });
 
-test("branchement : les affiches de la recherche, du profil et du moodboard portent le marqueur ; l'hôte n'est monté que dans l'appli de bureau", () => {
+test("branchement : les affiches de la recherche, du profil et du moodboard portent le marqueur ; l'hôte est monté partout, pas seulement dans l'appli de bureau", () => {
   assert.equal((readLF("src/components/AnimeCard.jsx").match(/\.\.\.quickProps\(/g) || []).length, 2, "AnimeCard + AnimePoster");
   assert.match(readLF("src/views/MoodboardView.jsx"), /\.\.\.quickProps\(anime\.mal_id\)/);
   const app = readLF("src/App.jsx");
-  assert.match(app, /\{desktop && <QuickCardHost onOpenDetail=\{openDetail\} \/>\}/);
+  assert.match(app, /^\s*<QuickCardHost onOpenDetail=\{openDetail\} \/>$/m);
+  assert.ok(!/desktop && <QuickCardHost/.test(app), "plus réservé à l'appli de bureau");
+  assert.ok(!/isDesktopApp/.test(readLF("src/utils/quickActions.js")), "le marqueur ne dépend plus de la plateforme");
   assert.match(app, /const QuickCardHost\s+= lazyNamed\(\(\) => import\("\.\/components\/QuickCardHost\.jsx"\), "QuickCardHost"\)/);
 });
 
@@ -388,9 +509,15 @@ test("carte : îlot sombre lisible dans les deux thèmes, fenêtre qui ne dépla
   assert.match(card, /\{\.\.\.overlayProps\(\)\}/);
   assert.match(card, /data-quick-card=""/);
   assert.match(card, /position: "fixed", zIndex: 400/);
+  assert.match(card, /const p = placed \? keepCard\(placed, size, view\) : placeCard\(el\.getBoundingClientRect\(\), size, view\);/, "posée une fois, la carte ne saute plus quand sa taille change");
   const css = readLF("src/index.css");
-  assert.match(css, /html\[data-app="desktop"\] \.quick-card \{ animation: quick-pop/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*html\[data-app="desktop"\] \.quick-card \{ animation: none; \}/);
+  assert.match(css, /^\.quick-card \{ --qc-star: 24px; animation: quick-pop/m, "animation sur le site aussi (plus limitée à html[data-app=desktop])");
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.quick-card \{ animation: none; \}/);
+  assert.ok(!/html\[data-app="desktop"\] \.quick-card/.test(css));
+  assert.match(css, /@media \(pointer: coarse\) \{\s*\.quick-card \{ --qc-star: clamp\(28px, 9\.4vw, 34px\); \}/, "étoiles plus grosses au doigt");
+  assert.match(css, /@media \(hover: none\) \{\s*\[data-quick-anime\], \[data-quick-anime\] \* \{[^}]*user-select: none/, "pas de sélection de texte sur une affiche appuyée");
+  assert.match(card, /const CARD_W = "min\(372px, calc\(100vw - 24px\)\)"/, "largeur de l'écran moins 12 px de chaque côté sur téléphone");
+  assert.match(card, /width: "var\(--qc-star, 24px\)", height: "var\(--qc-star, 24px\)"/);
   const fr = QUICK_CARD_I18N.fr, en = QUICK_CARD_I18N.en;
   assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
   for (const k of Object.keys(fr)) assert.equal(typeof fr[k], typeof en[k], k);
@@ -399,4 +526,37 @@ test("carte : îlot sombre lisible dans les deux thèmes, fenêtre qui ne dépla
   assert.equal(fr.inLists(1), "Dans 1 liste");
   assert.equal(fr.inLists(3), "Dans 3 listes");
   assert.equal(en.inLists(3), "In 3 lists");
+});
+
+test("hôte : la souris survole, le doigt appuie longuement ; un doigt qui se lève ne ferme rien ; le « clic » de fin d'appui long est avalé", () => {
+  const card = readLF("src/components/QuickCardHost.jsx");
+  const body = card.slice(card.indexOf("export function QuickCardHost"));
+  assert.match(body, /createLongPress\(\{ onLongPress: \(el\) => \{ if \(el\?\.isConnected\) intent\.showNow\(el\); \} \}\)/);
+  assert.match(body, /const mouseLike = \(e\) => !e\.pointerType \|\| e\.pointerType === "mouse" \|\| e\.pointerType === "pen"/);
+  assert.match(body, /const touchLike = \(e\) => e\.pointerType === "touch"/);
+  assert.match(body, /const onOver = \(e\) => \{\s*if \(!mouseLike\(e\)/, "le doigt n'ouvre rien en passant sur une affiche");
+  assert.match(body, /const onOut = \(e\) => \{ if \(mouseLike\(e\) && !e\.relatedTarget\) intent\.leave\(\); \}/, "un doigt qui se lève ne programme pas la fermeture");
+  assert.match(body, /press\.down\(e\.clientX, e\.clientY, poster\)/);
+  assert.match(body, /onMove = \(e\) => \{\s*if \(touchLike\(e\)\) \{ press\.move\(e\.clientX, e\.clientY\); return; \}/);
+  // souris : carte écartée (clic ailleurs, Échap, titre de la carte → fiche) = pas de réouverture sous un pointeur immobile ; ouverture seulement si l'affiche est sous le pointeur
+  assert.match(body, /canShow: isUnderPointer/);
+  assert.match(card, /function isUnderPointer\(poster\) \{[\s\S]*document\.elementFromPoint\(pointer\.x, pointer\.y\)[\s\S]*posterAt\(hit\) === poster/);
+  assert.match(body, /if \(!inCard\(e\.target\)\) \{ if \(mouseLike\(e\)\) intent\.dismiss\(e\.clientX, e\.clientY\); else intent\.hideNow\(\); \}/, "clic ailleurs (souris) : carte écartée, toucher : fermée");
+  assert.match(body, /e\.key === "Escape" && intent\.isOpen\(\)\) \{ e\.stopPropagation\(\); intent\.dismiss\(pointer\.x, pointer\.y\); \}/);
+  assert.match(body, /if \(intent\.isQuiet\(\) && !intent\.moved\(e\.clientX, e\.clientY\)\) return;/, "« entrée » renvoyée sous un pointeur immobile : ignorée");
+  assert.match(body, /if \(intent\.isQuiet\(\) && intent\.moved\(e\.clientX, e\.clientY\)\) hover\(e\.target\)/, "le pointeur repart : le survol reprend");
+  assert.match(card, /onDismiss\(\);\s*\/\/ la fiche s'ouvre/, "« Ouvrir la fiche » écarte la carte (sans la rouvrir par-dessus)");
+  assert.match(body, /onDismiss=\{\(\) => intent\.dismiss\(pointer\.x, pointer\.y\)\}/);
+  assert.match(body, /onUp = \(e\) => \{ if \(touchLike\(e\)\) press\.up\(\); \}/);
+  assert.match(body, /onClick = \(e\) => \{ if \(press\.swallowClick\(\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \} \}/);
+  assert.match(body, /onContext = \(e\) => \{ if \(\(press\.pending\(\) \|\| press\.recentlyFired\(\)\) && posterAt\(e\.target\)\) e\.preventDefault\(\); \}/);
+  assert.match(body, /onScroll = \(e\) => \{ if \(!inCard\(e\.target\)\) intent\.hideNow\(\); \}/, "faire défiler la liste de la carte ne la ferme pas");
+  // chaque écouteur posé est retiré au démontage ; capture partout pour passer avant React
+  for (const ev of ["pointerover", "pointerout", "pointerdown", "pointermove", "pointerup", "pointercancel", "click", "contextmenu", "keydown"]) {
+    assert.match(body, new RegExp(`document\\.addEventListener\\("${ev}", \\w+, true\\)`), `${ev} (capture)`);
+    assert.match(body, new RegExp(`document\\.removeEventListener\\("${ev}", \\w+, true\\)`), `${ev} retiré`);
+  }
+  assert.match(body, /window\.addEventListener\("scroll", onScroll, true\)/);
+  assert.match(body, /window\.removeEventListener\("scroll", onScroll, true\)/);
+  assert.match(body, /intent\.dispose\(\);\s*press\.dispose\(\);/);
 });

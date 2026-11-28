@@ -16,25 +16,8 @@ export const PROFILE_I18N = {
     topGenresTitle: "🎨 Genres préférés",
     topGenresLoading: "Calcul en cours…",
 
-    // StatBars (genres/studios/VAs sort buttons)
-    sortCount: "Quantité",
-    sortAvgRating: "Note moy.",
-
-    // YearCurve tooltip
-    yearTooltip: (year, avg, count) => `${year} — ★${avg} (${count} animés)`,
-
-    // StatsTab
-    statAnimeWatchedTV: "Animés vus (TV)",
-    statEpisodesWatched: "Épisodes vus",
-    statAnimeRated: "Animés notés",
-    statAvgRating: "Note moyenne",
+    // Distribution des notes (onglet Profil)
     ratingDistribution: "📊 Distribution des notes",
-    avgRatingByYear: "📅 Note moyenne par année",
-    dominantMoods: "🎭 Moods dominants",
-    moodSortCount: "Nb #1",
-    moodSortAvg: "Score moy.",
-    moodStatCount: (count, avg) => `${count} animés${avg ? ` · ★${avg}` : ""}`,
-    moodStatAvg: (avg, count) => `★${avg||"—"} · ${count} animés`,
 
     // Header
     bioPlaceholder: "Ton style d'anime…",
@@ -156,25 +139,8 @@ export const PROFILE_I18N = {
     topGenresTitle: "🎨 Favorite genres",
     topGenresLoading: "Calculating…",
 
-    // StatBars (genres/studios/VAs sort buttons)
-    sortCount: "Count",
-    sortAvgRating: "Avg. rating",
-
-    // YearCurve tooltip
-    yearTooltip: (year, avg, count) => `${year} — ★${avg} (${count} anime)`,
-
-    // StatsTab
-    statAnimeWatchedTV: "Anime watched (TV)",
-    statEpisodesWatched: "Episodes watched",
-    statAnimeRated: "Anime rated",
-    statAvgRating: "Average rating",
+    // Distribution des notes (onglet Profil)
     ratingDistribution: "📊 Rating distribution",
-    avgRatingByYear: "📅 Average rating by year",
-    dominantMoods: "🎭 Dominant moods",
-    moodSortCount: "# Top",
-    moodSortAvg: "Avg. score",
-    moodStatCount: (count, avg) => `${count} anime${avg ? ` · ★${avg}` : ""}`,
-    moodStatAvg: (avg, count) => `★${avg||"—"} · ${count} anime`,
 
     // Header
     bioPlaceholder: "Your anime style…",

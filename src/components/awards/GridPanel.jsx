@@ -1,21 +1,35 @@
 // ─── Onglet « Grille » : grille personnalisable des meilleurs animés de 2026 ──────────────────────────────────────────────────────────
-// Neuf cases par défaut (meilleure animation, OST, histoire, perso masculin, anime de l'année, perso féminin, méchant, surprise, déception) ;
-// chaque case se renomme, se déplace ou se supprime, on peut en ajouter (12 au plus), et le même animé peut remplir plusieurs cases.
+// Seize cases par défaut (anime de l'année, animation, histoire, OST, persos, méchant, opening, ending, combat, direction artistique, romance,
+// comédie, surprise, déception) ; chaque case se renomme, se déplace ou se supprime, on ajoute des catégories du catalogue (CategoryCatalog,
+// inspiré des Crunchyroll Anime Awards) ou ses propres cases (25 au plus), et le même animé peut remplir plusieurs cases.
+// Colonnes : 3 jusqu'à 9 cases, 4 jusqu'à 16, 5 au-delà sur grand écran ; 3 sur téléphone (affiches et noms restent lisibles).
 // Sauvegarde automatique sur l'appareil ; image PNG à télécharger, copier ou partager (la partie « édition » n'apparaît pas sur l'image).
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useApp } from "../../context/useApp.js";
 import { useLang } from "../../context/useLang.js";
 import { awardsText } from "../../constants/awardsI18n.js";
 import {
-  readGrid, writeGrid, defaultGrid, setCellAnime, clearCell, renameCell, addCell, removeCell, moveCell, setGridTitle, cellLabel, gridFilledCount,
-  animeName, MAX_GRID_CELLS, MAX_LABEL_LENGTH, MAX_TITLE_LENGTH,
+  readGrid, writeGrid, defaultGrid, setCellAnime, clearCell, renameCell, addCell, addCategory, usedCategories, removeCell, moveCell, setGridTitle, cellLabel,
+  gridFilledCount, gridColumns, animeName, MAX_GRID_CELLS, MAX_LABEL_LENGTH, MAX_TITLE_LENGTH,
 } from "../../utils/awards2026.js";
 import { renderToCanvas, downloadCanvas, copyCanvas, canShareImages, shareCanvas, safeFileName } from "../../utils/posterExport.js";
 import { Poster } from "../Poster.jsx";
+import { CategoryCatalog } from "./CategoryCatalog.jsx";
 
 const safeLocal = () => { try { return window.localStorage; } catch { return null; } };
 const ink = "#f5f3ff";             // texte clair sur la carte sombre (l'image exportée est identique en thème clair et sombre)
 const muted = "rgba(245,243,255,0.62)";
+
+// Largeur de la carte et colonnes selon le nombre de colonnes voulu (écrits en entier : Tailwind ne repère que les classes qu'il lit telles quelles).
+// À l'écran, en dessous de 560 px (téléphone) : toujours 3 colonnes. L'IMAGE exportée, elle, a toujours la mise en page « grand écran » (exportLayout) :
+// la même image sur un téléphone et sur un ordinateur, et pas une bande de 6 rangées de 3 pour 16 cases.
+const CARD_MAX = { 3: 560, 4: 680, 5: 820 };
+const COLUMNS_CLASS = {
+  3: "grid-cols-3",
+  4: "grid-cols-3 min-[560px]:grid-cols-4",
+  5: "grid-cols-3 min-[560px]:grid-cols-4 min-[860px]:grid-cols-5",
+};
+const exportLayout = (count) => { const cols = gridColumns(count); return { cols, width: CARD_MAX[cols] }; };
 
 const iconBtn = (disabled) => ({
   width: 34, height: 34, borderRadius: 9, fontSize: 14, fontWeight: 800, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.4 : 1,
@@ -87,20 +101,43 @@ export function GridPanel({ pickAnime }) {
   const [editing, setEditing] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState(null);                 // "png" | "copied"
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [lastAdded, setLastAdded] = useState("");           // nom de la dernière catégorie ajoutée depuis le catalogue (annoncé aux lecteurs d'écran)
   const exportRef = useRef(null);
+  const catalogRef = useRef(null);
+  const addBtnRef = useRef(null);
   const canShare = useMemo(() => canShareImages(), []);
 
   useEffect(() => { writeGrid(safeLocal(), myUsername, grid); }, [grid, myUsername]);
+
+  // À l'ouverture du catalogue : on l'amène à l'écran et le clavier y entre
+  useEffect(() => {
+    if(!catalogOpen) return;
+    catalogRef.current?.focus({ preventScroll: true });
+    catalogRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [catalogOpen]);
 
   const pick = async (cell) => {
     const row = await pickAnime({ title: cellLabel(cell, t.cellLabels) || t.newCellLabel });
     if(row) setGrid(g => setCellAnime(g, cell.id, row));
   };
-  const add = () => {
+  const openCatalog = () => { setEditing(null); setLastAdded(""); setCatalogOpen(true); };
+  const closeCatalog = () => {
+    setCatalogOpen(false); setLastAdded("");
+    addBtnRef.current?.focus({ preventScroll: true });
+    addBtnRef.current?.scrollIntoView({ block: "nearest" });
+  };
+  const addFromCatalog = (key) => {
+    if(grid.cells.length >= MAX_GRID_CELLS || usedCategories(grid).has(key)) return;
+    setGrid(g => addCategory(g, key));
+    setLastAdded(t.cellLabels[key]);
+  };
+  const addOwn = () => {                                          // « Créer ma propre catégorie » : case libre, ouverte directement en renommage
     if(grid.cells.length >= MAX_GRID_CELLS) return;
     const next = addCell(grid, "");
     setGrid(next);
-    setEditing(next.cells[next.cells.length - 1].id);                 // la nouvelle case s'ouvre directement en renommage
+    setCatalogOpen(false); setLastAdded("");
+    setEditing(next.cells[next.cells.length - 1].id);
   };
   const reset = () => {
     if(!confirmReset) { setConfirmReset(true); setTimeout(() => setConfirmReset(false), 4000); return; }
@@ -111,8 +148,16 @@ export function GridPanel({ pickAnime }) {
   const filled = gridFilledCount(grid);
   const fileName = `animood-grille-2026${grid.title ? `-${safeFileName(grid.title, "")}` : ""}.png`;
   const render = () => {
-    const width = exportRef.current?.offsetWidth || 560;
-    return renderToCanvas(exportRef.current, { backgroundColor: "#0f0a1e", scale: Math.min(4, Math.max(2, 1080 / width)) });
+    const { cols: exportCols, width } = exportLayout(grid.cells.length);
+    return renderToCanvas(exportRef.current, {
+      backgroundColor: "#0f0a1e", scale: Math.min(4, Math.max(2, 1080 / width)),
+      adjustClone: (doc) => {                           // la copie dessinée prend la mise en page « grand écran », la carte affichée ne bouge pas
+        const card = doc.querySelector("[data-export-card]"), cells = doc.querySelector("[data-export-cells]");
+        if(!card || !cells) return;
+        card.style.width = `${width}px`; card.style.maxWidth = `${width}px`;
+        cells.style.gridTemplateColumns = `repeat(${exportCols}, minmax(0, 1fr))`;
+      },
+    });
   };
   const run = async (kind) => {
     if(!exportRef.current || busy) return;
@@ -126,12 +171,16 @@ export function GridPanel({ pickAnime }) {
     setBusy(null);
   };
 
+  const cols = gridColumns(grid.cells.length);
+  const cardMax = CARD_MAX[cols];
+  const full = grid.cells.length >= MAX_GRID_CELLS;
+
   return (
     <div style={{ padding: "14px 14px 24px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-      <p style={{ margin: 0, maxWidth: 560, width: "100%", fontSize: 12, lineHeight: 1.5, color: "var(--text-3)" }}>{t.gridHint}</p>
+      <p style={{ margin: 0, maxWidth: cardMax, width: "100%", fontSize: 12, lineHeight: 1.5, color: "var(--text-3)" }}>{t.gridHint(MAX_GRID_CELLS)}</p>
 
-      <div ref={exportRef} data-keep-bright="" data-testid="grid-card"
-        style={{ width: "100%", maxWidth: 560, boxSizing: "border-box", padding: 16, borderRadius: 18, color: ink,
+      <div ref={exportRef} data-keep-bright="" data-testid="grid-card" data-export-card="" data-columns={cols}
+        style={{ width: "100%", maxWidth: cardMax, boxSizing: "border-box", padding: 16, borderRadius: 18, color: ink,
           background: "linear-gradient(160deg,#1c1140 0%,#0f0a1e 55%,#1f1336 100%)", border: "1px solid rgba(251,191,36,0.35)", boxShadow: "0 10px 34px rgba(0,0,0,0.35)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10, fontWeight: 900, letterSpacing: 2.2, textTransform: "uppercase", color: "#fbbf24" }}>
           <span aria-hidden="true">🎆</span><span>AniMood 2026</span>
@@ -139,7 +188,7 @@ export function GridPanel({ pickAnime }) {
         <input value={grid.title} maxLength={MAX_TITLE_LENGTH} onChange={e => setGrid(g => ({ ...g, title: e.target.value }))} onBlur={() => setGrid(g => setGridTitle(g, g.title))}
           placeholder={t.gridTitlePh} aria-label={t.gridTitleLabel} data-testid="grid-title"
           style={{ width: "100%", boxSizing: "border-box", margin: "4px 0 12px", padding: "2px 0", background: "none", border: "none", outline: "none", fontSize: 21, fontWeight: 900, letterSpacing: -0.4, color: ink }} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+        <div className={COLUMNS_CLASS[cols]} data-export-cells="" style={{ display: "grid", gap: 10 }}>
           {grid.cells.map((cell, i) => (
             <Cell key={cell.id} cell={cell} index={i} count={grid.cells.length} labels={t.cellLabels} t={t}
               editing={editing === cell.id} onEdit={() => setEditing(cell.id)} onDone={() => setEditing(null)}
@@ -153,8 +202,10 @@ export function GridPanel({ pickAnime }) {
         </div>
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, width: "100%", maxWidth: 560, alignItems: "center" }}>
-        {grid.cells.length < MAX_GRID_CELLS && <button type="button" onClick={add} data-testid="grid-add" style={{ ...toolBtn(false), borderStyle: "dashed" }}>{t.addCell}</button>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, width: "100%", maxWidth: cardMax, alignItems: "center" }}>
+        <button ref={addBtnRef} type="button" onClick={() => { if(catalogOpen) closeCatalog(); else if(!full) openCatalog(); }} aria-disabled={full && !catalogOpen ? "true" : undefined}
+          aria-expanded={catalogOpen} aria-controls="grid-catalog" data-testid="grid-add" style={{ ...toolBtn(full && !catalogOpen), borderStyle: "dashed" }}>{t.addCell}</button>
+        {full && !catalogOpen && <span data-testid="grid-full" style={{ fontSize: 12, color: "var(--text-3)" }}>{t.gridFull(MAX_GRID_CELLS)}</span>}
         <button type="button" onClick={reset} data-testid="grid-reset" style={{ ...toolBtn(false), color: confirmReset ? "#fb7185" : "var(--text-4)" }}>{confirmReset ? t.resetGridSure : t.resetGrid}</button>
         <span style={{ flex: 1 }} />
         <button type="button" onClick={() => run("copy")} disabled={!!busy} data-testid="grid-copy" style={toolBtn(!!busy)}>{busy === "copied" ? t.copied : `⧉ ${t.copy}`}</button>
@@ -162,6 +213,11 @@ export function GridPanel({ pickAnime }) {
         <button type="button" onClick={() => run("download")} disabled={!!busy} data-testid="grid-download"
           style={{ ...toolBtn(!!busy), border: "none", color: "#1f1300", background: "linear-gradient(135deg,#fbbf24,#f59e0b)" }}>{busy === "png" ? t.exporting : `⬇ ${t.download}`}</button>
       </div>
+
+      {catalogOpen && (
+        <CategoryCatalog t={t} used={usedCategories(grid)} count={grid.cells.length} max={MAX_GRID_CELLS} lastAdded={lastAdded} maxWidth={cardMax}
+          panelRef={catalogRef} onAdd={addFromCatalog} onCustom={addOwn} onClose={closeCatalog} />
+      )}
     </div>
   );
 }

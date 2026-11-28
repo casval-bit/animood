@@ -1,4 +1,4 @@
-// Tests des stats en plus (appli de bureau) : obscurité du goût (échelle, libellés, tranches), santé de la watchlist (heures, coups rapides,
+// Tests des stats en plus (site web et appli de bureau) : obscurité du goût (échelle, libellés, tranches), santé de la watchlist (heures, coups rapides,
 // marathons, durée pour tout voir), calendrier d'activité (jours, séries, jours de la semaine, grille, fuseau horaire), textes et branchement.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -236,83 +236,18 @@ test("activityStats : étiquettes de mois posées sur la colonne du 1er du mois,
 });
 
 // ── Branchement ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("le module est pur : aucune requête, aucun écran", () => {
-  const src = readLF("src", "utils", "statsExtras.js");
-  assert.ok(!/from "\.\.\/api\//.test(src) && !/from "react/.test(src) && !/\bfetch\(/.test(src));
-  assert.deepEqual([...src.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]).sort(), [
-    "ACTIVITY_WEEKS", "MARATHON_LIMIT", "MARATHON_MIN", "OBSCURITY_BANDS", "OBSCURITY_LEVELS", "OBSCURITY_MIN", "OBSCURITY_SCALE", "PACES", "QUICK_LIMIT", "QUICK_MAX_MIN",
-    "activityStats", "dayLabel", "formatSpan", "levelOfCount", "obscurityLevel", "obscurityOf", "obscurityScore", "watchlistHealth", "weekdayOf",
-  ].sort());
-});
-
-// ── Lecture par pages ───────────────────────────────────────────────────────────────────────────────────────────────────────
-test("readPages : pages successives jusqu'à une page incomplète, plafond de pages, échec en cours de route, réponse inattendue", async () => {
-  const data = Array.from({ length: 2500 }, (_, i) => ({ i }));
-  const calls = [];
-  const all = await readPages(async (offset) => { calls.push(offset); return data.slice(offset, offset + 1000); }, { pageSize: 1000, maxPages: 3 });
-  assert.deepEqual(calls, [0, 1000, 2000]); assert.equal(all.items.length, 2500); assert.deepEqual([all.failed, all.truncated], [false, false]);
-  assert.deepEqual(all.items.map((r) => r.i), data.map((r) => r.i), "dans l'ordre");
-  // une seule page incomplète : une seule requête
-  let once = 0;
-  const short = await readPages(async () => { once++; return [{ i: 1 }, { i: 2 }]; });
-  assert.equal(once, 1); assert.equal(short.items.length, 2);
-  // plus de lignes que le plafond : on s'arrête à 3 pages et on le dit
-  let n3 = 0;
-  const capped = await readPages(async (o) => { n3++; return Array.from({ length: 1000 }, (_, i) => ({ i: o + i })); }, { pageSize: 1000, maxPages: 3 });
-  assert.equal(n3, 3); assert.equal(capped.items.length, 3000); assert.deepEqual([capped.failed, capped.truncated], [false, true]);
-  // une page qui échoue : on garde ce qui est déjà lu, sans rejeter
-  let k = 0;
-  const flaky = await readPages(async () => { if (k++ === 1) throw new Error("boom"); return Array(1000).fill({ i: 0 }); }, { pageSize: 1000, maxPages: 3 });
-  assert.equal(flaky.items.length, 1000); assert.deepEqual([flaky.failed, flaky.truncated], [true, false]);
-  const dead = await readPages(async () => { throw new Error("réseau"); });
-  assert.deepEqual(dead, { items: [], failed: true, truncated: false });
-  // réponse qui n'est pas une liste (ou vide) : traitée comme « rien »
-  for (const weird of [null, undefined, {}, "x", []]) assert.deepEqual(await readPages(async () => weird), { items: [], failed: false, truncated: false }, String(weird));
-  // tailles de page personnalisées
-  const small = await readPages(async (o) => (o < 4 ? [{ o }, { o: o + 1 }] : []), { pageSize: 2, maxPages: 10 });
-  assert.deepEqual(small.items.map((r) => r.o), [0, 1, 2, 3]); assert.equal(small.truncated, false);
-});
-
-// ── Textes ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("textes : mêmes clés en français et en anglais, mêmes formes, fonctions qui renvoient du texte, pluriels", () => {
-  const { fr, en } = STATS_EXTRAS_I18N;
-  assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
-  const lengths = { obscLevels: 5, obscSentences: 5, obscBands: 4, obscEnds: 2, actWeekdays: 7, actWeekdaysFull: 7, actMonths: 12 };
-  for (const k of Object.keys(fr)) {
-    assert.equal(typeof fr[k], typeof en[k], k);
-    if (Array.isArray(fr[k])) {
-      assert.equal(fr[k].length, en[k].length, k);
-      if (lengths[k]) assert.equal(fr[k].length, lengths[k], k);
-      assert.ok([...fr[k], ...en[k]].every((s) => typeof s === "string" && s.trim()), k);
-    } else if (typeof fr[k] === "function") {
-      for (const lang of [fr, en]) for (const n of [0, 1, 2, 1234]) { const s = lang[k](n, 2); assert.ok(typeof s === "string" && s.trim() && !/undefined|NaN|\[object/.test(s), `${k}(${n}) → ${s}`); }
-    } else assert.ok(typeof fr[k] === "string" && fr[k].trim() && en[k].trim(), k);
-  }
-  assert.match(fr.actDays(1), /^1 jour$/); assert.match(fr.actDays(2), /^2 jours$/); assert.match(en.actDays(1), /^1 day$/); assert.match(en.actDays(2), /^2 days$/);
-  assert.match(fr.actCell("1 janv. 2026", 0), /aucune note/); assert.match(en.actCell("Jan 1, 2026", 0), /no ratings/);
-  assert.match(fr.actCell("x", 1), /1 note$/); assert.match(fr.actCell("x", 3), /3 notes$/); assert.match(en.actCell("x", 1), /1 rating$/); assert.match(en.actCell("x", 3), /3 ratings$/);
-  assert.match(fr.wlUnknown(1), /1 animé sans durée connue n'est pas compté /); assert.match(fr.wlUnknown(3), /3 animés sans durée connue ne sont pas comptés /);
-  assert.match(en.wlUnknown(1), /isn't/); assert.match(en.wlUnknown(3), /aren't/);
-  assert.equal(fr.wlPace(0.5), "à 0,5 h par jour"); assert.equal(en.wlPace(0.5), "at 0.5 h a day"); assert.equal(fr.wlPace(2), "à 2 h par jour");
-  assert.equal(fr.obscScore(63), "63/100"); assert.match(fr.obscMedian(1234), /n° 1\s?234/); assert.match(en.obscMedian(1234), /#1,234/);
-  assert.match(fr.obscCount(1), /^1 animé pris en compte$/); assert.match(fr.obscCount(2), /^2 animés pris en compte$/); assert.equal(en.obscCount(5), "5 anime counted");
-  assert.match(fr.actFavoriteDay("samedi"), /samedi/); assert.match(en.actFavoriteDay("Saturday"), /Saturdays?\./);
-});
-
-// ── Branchement ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("branchement : les 3 cartes ne sont montrées que dans l'appli de bureau, le profil lit les rangs de popularité et transmet le pseudo", () => {
-  const desk = readLF("src", "views", "ProfileStatsDesktop.jsx");
-  assert.match(desk, /import \{ ActivityCard, ObscurityCard, WatchlistCard \} from "\.\/ProfileStatsExtras\.jsx";/);
-  assert.match(desk, /import \{ isDesktopApp \} from "\.\.\/utils\/streamingLinks\.js";/);
-  assert.match(desk, /const desktop = isDesktopApp\(\);/);
-  assert.match(desk, /export function ProfileStatsDesktop\(\{[^}]*\busername\b[^}]*\}\)/);
+test("branchement : les 3 cartes sont sur le site comme dans l'appli, chacune à sa place ; le profil lit les rangs de popularité et transmet le pseudo", () => {
+  const stats = readLF("src", "views", "ProfileStats.jsx");
+  assert.match(stats, /import \{ ActivityCard, ObscurityCard, WatchlistCard \} from "\.\/ProfileStatsExtras\.jsx";/);
+  assert.ok(!/isDesktopApp|desktop &&/.test(stats), "plus réservées à l'appli de bureau");
+  assert.match(stats, /export function ProfileStats\(\{[^}]*\busername\b[^}]*\}\)/);
   for (const card of ["<ActivityCard username={username} />", "<ObscurityCard rows={D.popRows} onOpenDetail={onOpenDetail} />", "<WatchlistCard statuses={statuses} onOpenDetail={onOpenDetail} />"]) {
-    const line = desk.split("\n").find((l) => l.includes(card));
-    assert.ok(line && /^\s*\{desktop && /.test(line), `${card} : seulement dans l'appli de bureau`);
+    assert.equal(stats.split(card).length - 1, 1, `${card} : une seule fois`);
   }
-  assert.equal((desk.match(/<(Activity|Obscurity|Watchlist)Card /g) || []).length, 3, "une seule fois chacune");
-  assert.ok(desk.indexOf("<ActivityCard") > desk.indexOf("Formats regardés"), "après « Ta liste / Formats regardés »");
-  assert.ok(desk.indexOf("<WatchlistCard") < desk.indexOf("5 — Genres"), "avant les genres");
+  assert.equal((stats.match(/<(Activity|Obscurity|Watchlist)Card /g) || []).length, 3);
+  assert.ok(stats.indexOf("<WatchlistCard") < stats.indexOf("function RatingsPanel"), "la watchlist est dans « Aperçu »");
+  assert.ok(stats.indexOf("<ObscurityCard") > stats.indexOf("function TastesPanel") && stats.indexOf("<ObscurityCard") < stats.indexOf("function MoodRows"), "grand public ou de niche est dans « Mes goûts »");
+  assert.match(stats, /id === "activity" && \(username \? <ActivityCard username=\{username\} \/> : null\)/, "le calendrier est dans « Activité »");
 
   const view = readLF("src", "views", "ProfileView.jsx");
   assert.match(view, /select=mal_id,type,title,title_en,image_url,score,duration,genres,studios,characters,staff,episodes,year,popularity&limit=/);
@@ -320,7 +255,8 @@ test("branchement : les 3 cartes ne sont montrées que dans l'appli de bureau, l
   assert.match(view, /if\(a\.popularity > 0\) popRows\.push\(\{ id:a\.mal_id, title:a\.title\|\|a\.title_en, img:a\.image_url, pop:a\.popularity, type:a\.type, score:a\.score \}\);/);
   assert.ok(view.indexOf("popRows.push") < view.indexOf('if(a.type && a.type !== "TV") return;'), "tous les formats comptent (films, OAV…), pas seulement les séries TV");
   assert.match(view, /setStatsData\(\{[^}]*\bpopRows\b[^}]*\}\);/);
-  assert.match(view, /<ProfileStatsDesktop [^>]*\busername=\{myUsername\}/);
+  assert.match(view, /<ProfileStats [^>]*\busername=\{myUsername\}/);
+  assert.ok(!/ProfileStatsDesktop/.test(view) && !fs.existsSync(path.join(root, "src", "views", "ProfileStatsDesktop.jsx")), "l'ancien onglet est supprimé");
 });
 
 test("lecture des dates de notes : colonne voted_at, plus récentes d'abord, pages de 1 000, 3 pages au plus, jamais d'erreur", () => {

@@ -109,7 +109,7 @@ export function idsToLoad(a, b, { perUser = 220 } = {}) {
 
 /**
  * Les animés d'un membre dont on lit la fiche en priorité (genres, studios…) : ses 150 mieux notés, puis ses ajouts les plus récents,
- * `perUser` au plus. Sert aussi au ticket de profil (genres préférés), qui n'a pas besoin de toute la bibliothèque.
+ * `perUser` au plus.
  */
 export function sampleLibrary(m, perUser = 220) {
   const rated = Object.keys(m.ratings).map(Number).sort((x, y) => m.ratings[y] - m.ratings[x] || x - y).slice(0, 150);

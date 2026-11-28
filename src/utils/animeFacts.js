@@ -51,3 +51,12 @@ export function formatHours(minutes, lang = "fr") {
   const d = Math.floor(h / 24), r = h % 24;
   return lang === "en" ? `${d}d ${r}h` : `${d} j ${r} h`;
 }
+
+/** Durée d'un film ou d'une série courte : « 1 h 50 » / « 1h 50m », « 45 min » (null si inconnue). */
+export function formatRuntime(minutes, lang = "fr") {
+  const m = Math.round(Number(minutes) || 0);
+  if (m <= 0) return null;
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return lang === "en" ? `${h}h${r ? ` ${r}m` : ""}` : `${h} h${r ? ` ${String(r).padStart(2, "0")}` : ""}`;
+}

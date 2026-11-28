@@ -1,6 +1,6 @@
-// Tests de la compatibilité entre membres (appli de bureau) : normalisation des profils, score (symétrie, monotonie, confiance, données manquantes),
+// Tests de la compatibilité entre membres (site, APK et appli de bureau) : normalisation des profils, score (symétrie, monotonie, confiance, données manquantes),
 // goûts communs (genres, époques, studios), listes d'idées (aimés ensemble, désaccords, « à voir de sa part », watchlist commune, coups de cœur),
-// choix des fiches à charger, textes FR/EN et branchement (bouton et panneau réservés à l'appli de bureau, jamais sur son propre profil).
+// choix des fiches à charger, textes FR/EN et branchement (bouton et panneau partout, jamais sur son propre profil).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -316,11 +316,11 @@ test("textes FR / EN : mêmes clés, mêmes types, 5 niveaux, fonctions qui rend
 });
 
 // ── Branchement ───────────────────────────────────────────────────────────────────────────
-test("profil d'un membre : bouton et panneau seulement dans l'appli de bureau, jamais sur son propre profil, jamais si le profil est privé", () => {
+test("profil d'un membre : bouton et panneau sur le site, l'APK et l'appli de bureau ; jamais sur son propre profil, jamais si le profil est privé", () => {
   const src = readLF("src", "views", "UserProfileModal.jsx");
-  assert.match(src, /const desktop = isDesktopApp\(\)/);
-  assert.match(src, /\{desktop && canView && \(\s*<button[\s\S]{0,300}?data-compat-toggle/, "le bouton exige l'appli de bureau et un profil visible");
-  assert.match(src, /\{desktop && !isOwnProfile && showCompat && \(\s*<CompatibilityPanel/, "le panneau exige l'appli de bureau, un autre membre, et l'ouverture");
+  assert.ok(!/isDesktopApp|const desktop\b/.test(src), "plus réservé à l'appli de bureau");
+  assert.match(src, /\{canView && \(\s*<button[\s\S]{0,300}?data-compat-toggle/, "le bouton exige un profil visible");
+  assert.match(src, /\{!isOwnProfile && showCompat && \(\s*<CompatibilityPanel/, "le panneau exige un autre membre et l'ouverture");
   // le bouton est dans le bloc « pas bloqué » avec Suivre / Message
   const header = src.slice(src.indexOf("{!isBlocked && ("), src.indexOf("data-compat-toggle"));
   assert.ok(header.includes("t.messageBtn"), "bouton rangé sous « Message »");
@@ -339,8 +339,9 @@ test("le panneau : un seul export (composant), pas de couche flottante, fiches l
   assert.match(meta, /catch \{ failed = true; \}/, "une erreur réseau n'interrompt pas l'affichage");
 });
 
-test("styles : la jauge s'anime sur le bureau seulement et respecte « réduire les animations »", () => {
+test("styles : la jauge s'anime partout et respecte « réduire les animations »", () => {
   const css = readLF("src", "index.css");
-  assert.match(css, /html\[data-app="desktop"\] \.compat-gauge-arc \{ animation: compat-fill/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*html\[data-app="desktop"\] \.compat-gauge-arc \{ animation: none; \}/);
+  assert.match(css, /^\.compat-gauge-arc \{ animation: compat-fill/m);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.compat-gauge-arc \{ animation: none; \}/);
+  assert.ok(!/html\[data-app="desktop"\] \.compat-gauge-arc/.test(css));
 });

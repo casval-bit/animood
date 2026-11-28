@@ -57,8 +57,10 @@ function fixTextBaseline() {
  * L'image est toujours dessinée en thème SOMBRE, quel que soit le thème de l'écran : les cartes exportées ont un fond sombre fixe, et les
  * règles du thème clair (src/palettes.css) écrivent des couleurs en oklch() que html2canvas ne sait pas lire : sans cela, l'export
  * échouait en thème clair (« Attempting to parse an unsupported color function "oklch" »).
+ * `adjustClone(doc)` (facultatif) change la mise en page de la COPIE qui est dessinée (la page affichée ne bouge pas) : la grille AniMood 2026 s'en
+ * sert pour sortir la même image sur un téléphone et sur un ordinateur (mêmes colonnes, même largeur).
  */
-export async function renderToCanvas(node, { backgroundColor = "#0f0a1e", scale = 2 } = {}) {
+export async function renderToCanvas(node, { backgroundColor = "#0f0a1e", scale = 2, adjustClone } = {}) {
   const { default: html2canvas } = await import("html2canvas");
   fixTextBaseline();
   const imgs = [...node.querySelectorAll("img[data-raw]")];
@@ -67,6 +69,7 @@ export async function renderToCanvas(node, { backgroundColor = "#0f0a1e", scale 
     backgroundColor, scale, useCORS: true, ignoreElements: (el) => el.dataset?.noExport === "1",
     onclone: (doc) => {
       doc.documentElement.setAttribute("data-theme", "dark");
+      try { adjustClone?.(doc); } catch(e) { console.warn("export : mise en page de la copie impossible", e); }
       doc.querySelectorAll("img[data-raw]").forEach(img => {
         const d = data[img.dataset.raw];
         if(d) { img.removeAttribute("loading"); img.src = d; return; }

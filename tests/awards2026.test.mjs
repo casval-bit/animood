@@ -7,7 +7,7 @@ import {
   AWARDS_YEAR, animeYear, isTypeEligible, isEligible2026, formatGroupOf, FORMAT_GROUPS, lightAnime, animeName,
   VOTE_WEIGHTS, RANK_MODES, normalizePicks, ballotFromRow, tally, defaultMinMentions, rankBy, scopeBallots, buildRanking,
   DEFAULT_GRID_KEYS, FEATURED_KEY, MAX_GRID_CELLS, MAX_LABEL_LENGTH, defaultGrid, cellLabel, setCellAnime, clearCell, renameCell, addCell,
-  removeCell, moveCell, gridFilledCount, sanitizeGrid, setGridTitle, MAX_TITLE_LENGTH,
+  removeCell, moveCell, gridFilledCount, sanitizeGrid, setGridTitle, MAX_TITLE_LENGTH, GRID_CATALOG, GRID_KEYS, addCategory, usedCategories, gridColumns,
   SCOPES, buildAllRankings, rankingIds, visibleRanking,
   placePick, clearPick, slotsToPicks, sameTop3, gridKey, top3Key, readGrid, writeGrid, readTop3Draft, writeTop3Draft,
   BANNER_LAST_DAY, isBannerSeason, bannerKey, isBannerDismissed, dismissBanner, resetBannerDismissals,
@@ -344,15 +344,50 @@ test("le podium du bloc suit les points : lecture à l'affichage, toutes les 90 
 });
 
 // ── 3. Grille ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("grille par défaut : 9 cases, avec meilleure animation, meilleure OST, meilleur héros et meilleure héroïne, toutes vides", () => {
+test("grille par défaut : 16 cases (4 rangées de 4) avec animation, OST, héros, héroïne, opening, ending, combat…, toutes vides", () => {
   const g = defaultGrid(seqIds());
-  assert.equal(g.cells.length, 9);
+  assert.equal(g.v, 2);
+  assert.equal(g.cells.length, 16);
+  assert.equal(DEFAULT_GRID_KEYS.length, 16);
   assert.deepEqual(g.cells.map((c) => c.key), DEFAULT_GRID_KEYS);
-  for (const key of ["animation", "ost", "mc_m", "mc_f"]) assert.ok(g.cells.some((c) => c.key === key), key);
+  for (const key of ["animation", "ost", "mc_m", "mc_f", "villain", "surprise", "letdown", "opening", "ending", "fight", "art", "side", "romance", "comedy"]) {
+    assert.ok(g.cells.some((c) => c.key === key), key);
+  }
   assert.ok(g.cells.every((c) => c.anime === null && c.label === null));
-  assert.equal(new Set(g.cells.map((c) => c.id)).size, 9, "identifiants uniques");
-  assert.equal(g.cells[4].key, FEATURED_KEY, "l'animé de l'année au centre de la grille 3×3");
+  assert.equal(new Set(g.cells.map((c) => c.id)).size, 16, "identifiants uniques");
+  assert.equal(g.cells[0].key, FEATURED_KEY, "l'animé de l'année en premier");
   assert.equal(gridFilledCount(g), 0);
+});
+
+test("catalogue : chaque catégorie n'existe qu'une fois, a un nom français ET anglais, et chaque groupe aussi ; la grille de départ en est tirée", () => {
+  assert.equal(new Set(GRID_KEYS).size, GRID_KEYS.length, "une catégorie ne peut pas être dans deux groupes");
+  assert.deepEqual(GRID_KEYS, GRID_CATALOG.flatMap((g) => g.keys));
+  assert.ok(GRID_KEYS.length >= 30, `${GRID_KEYS.length} catégories`);
+  assert.ok(GRID_KEYS.length <= MAX_GRID_CELLS * 2, "un catalogue qui reste lisible");
+  for (const key of DEFAULT_GRID_KEYS) assert.ok(GRID_KEYS.includes(key), `${key} de la grille de départ absent du catalogue`);
+  assert.equal(new Set(DEFAULT_GRID_KEYS).size, DEFAULT_GRID_KEYS.length, "pas de doublon dans la grille de départ");
+  for (const lang of ["fr", "en"]) {
+    const t = AWARDS_I18N[lang];
+    for (const key of GRID_KEYS) {
+      assert.equal(typeof t.cellLabels[key], "string", `${lang} : nom manquant pour « ${key} »`);
+      assert.ok(t.cellLabels[key].trim().length >= 3 && t.cellLabels[key].length <= 40, `${lang} : nom de « ${key} » (${t.cellLabels[key]})`);
+    }
+    assert.deepEqual(Object.keys(t.cellLabels).sort(), [...GRID_KEYS].sort(), `${lang} : aucun nom en trop ni en moins`);
+    for (const g of GRID_CATALOG) assert.ok(t.catalogGroups[g.id]?.length > 2, `${lang} : nom du groupe « ${g.id} »`);
+    assert.deepEqual(Object.keys(t.catalogGroups).sort(), GRID_CATALOG.map((g) => g.id).sort());
+  }
+  // deux catégories d'une même langue ne portent jamais le même nom (on ne les distinguerait plus dans la grille)
+  for (const lang of ["fr", "en"]) assert.equal(new Set(Object.values(AWARDS_I18N[lang].cellLabels)).size, GRID_KEYS.length, `${lang} : noms en double`);
+  // des catégories inspirées des Crunchyroll Anime Awards sont bien là
+  for (const key of ["opening", "ending", "fight", "art", "char_design", "side", "romance", "comedy", "film", "new_series", "continuing", "protect"]) assert.ok(GRID_KEYS.includes(key), key);
+});
+
+test("colonnes de la grille : 3 jusqu'à 9 cases, 4 jusqu'à 16, 5 au-delà (rangées pleines à 9, 16 et 25 cases)", () => {
+  assert.deepEqual([1, 6, 9].map(gridColumns), [3, 3, 3]);
+  assert.deepEqual([10, 12, 16].map(gridColumns), [4, 4, 4]);
+  assert.deepEqual([17, 20, 25].map(gridColumns), [5, 5, 5]);
+  assert.equal(MAX_GRID_CELLS, 25);
+  assert.equal(defaultGrid().cells.length % gridColumns(defaultGrid().cells.length), 0, "la grille de départ remplit ses rangées");
 });
 
 test("identifiants de cases : toujours différents, même créés à la même milliseconde", () => {
@@ -377,17 +412,17 @@ test("changer / vider une case n'en touche aucune autre ; la grille d'origine n'
   assert.equal(g0.cells[2].anime, null);
   const g2 = setCellAnime(g1, g1.cells[3].id, a26(2));
   const g3 = clearCell(g2, g2.cells[2].id);
-  assert.deepEqual(g3.cells.map((c) => c.anime?.mal_id ?? null), [null, null, null, 2, null, null, null, null, null]);
+  assert.deepEqual(g3.cells.map((c) => c.anime?.mal_id ?? null), [null, null, null, 2, ...Array(12).fill(null)]);
   assert.equal(g2.cells[2].anime.mal_id, 1);
   assert.equal(setCellAnime(g0, g0.cells[0].id, null).cells[0].anime, null);
   assert.equal(setCellAnime(g0, "inexistant", a26(5)).cells.every((c) => !c.anime), true);
 });
 
 test("renommer une case : nom nettoyé et limité ; vide = nom d'origine", () => {
-  const labels = { animation: "Meilleure animation", ost: "Meilleure OST" };
+  const labels = { best: "Anime de l'année", ost: "Meilleure OST" };
   let g = defaultGrid(seqIds());
   const id = g.cells[0].id;
-  assert.equal(cellLabel(g.cells[0], labels), "Meilleure animation");
+  assert.equal(cellLabel(g.cells[0], labels), "Anime de l'année");
   g = renameCell(g, id, "   Plus beau   combat \n");
   assert.equal(g.cells[0].label, "Plus beau combat");
   assert.equal(cellLabel(g.cells[0], labels), "Plus beau combat");
@@ -395,28 +430,28 @@ test("renommer une case : nom nettoyé et limité ; vide = nom d'origine", () =>
   assert.equal(g.cells[0].label.length, MAX_LABEL_LENGTH);
   g = renameCell(g, id, "   ");
   assert.equal(g.cells[0].label, null);
-  assert.equal(cellLabel(g.cells[0], labels), "Meilleure animation");
+  assert.equal(cellLabel(g.cells[0], labels), "Anime de l'année");
   assert.equal(cellLabel({ key: null, label: null }, labels), "");
   assert.equal(cellLabel(null, labels), "");
 });
 
-test("ajouter, retirer et déplacer des cases : plafond de 12, au moins 1 case, déplacement aux bornes sans effet", () => {
+test("ajouter, retirer et déplacer des cases : plafond de 25, au moins 1 case, déplacement aux bornes sans effet", () => {
   const ids = seqIds();
   let g = defaultGrid(ids);
   g = addCell(g, "  Plus gros choc ", ids);
-  assert.equal(g.cells.length, 10);
-  assert.deepEqual([g.cells[9].key, g.cells[9].label], [null, "Plus gros choc"]);
+  assert.equal(g.cells.length, 17);
+  assert.deepEqual([g.cells[16].key, g.cells[16].label], [null, "Plus gros choc"]);
   while (g.cells.length < MAX_GRID_CELLS) g = addCell(g, "", ids);
   assert.equal(g.cells.length, MAX_GRID_CELLS);
   assert.equal(addCell(g, "de trop", ids), g, "au-delà du plafond : inchangée");
   g = removeCell(g, g.cells[0].id);
   assert.equal(g.cells.length, MAX_GRID_CELLS - 1);
-  let tiny = { v: 1, cells: [{ id: "solo", key: null, label: "seule", anime: null }] };
+  let tiny = { v: 2, cells: [{ id: "solo", key: null, label: "seule", anime: null }] };
   assert.equal(removeCell(tiny, "solo"), tiny, "il reste toujours une case");
   const m = defaultGrid(seqIds());
   const firstId = m.cells[0].id, secondId = m.cells[1].id;
   assert.equal(moveCell(m, firstId, -1), m, "déjà en première position");
-  assert.equal(moveCell(m, m.cells[8].id, 1), m, "déjà en dernière position");
+  assert.equal(moveCell(m, m.cells[15].id, 1), m, "déjà en dernière position");
   const moved = moveCell(m, firstId, 1);
   assert.deepEqual([moved.cells[0].id, moved.cells[1].id], [secondId, firstId]);
   assert.equal(moveCell(m, "inexistant", 1), m);
@@ -426,11 +461,11 @@ test("grille relue du stockage : texte abîmé, cases invalides et trop nombreus
   const ids = seqIds();
   for (const bad of [null, undefined, "", "pas du json", "{}", '{"cells":[]}', '{"cells":"x"}', 42, [], { cells: [null, 3, "x"] }]) {
     const g = sanitizeGrid(bad, ids);
-    assert.equal(g.cells.length, 9, `entrée ${JSON.stringify(bad)}`);
+    assert.equal(g.cells.length, 16, `entrée ${JSON.stringify(bad)}`);
     assert.deepEqual(g.cells.map((c) => c.key), DEFAULT_GRID_KEYS);
   }
   const raw = {
-    v: 1,
+    v: 2,
     cells: [
       { id: "a", key: "ost", label: "  Mon  OST  ", anime: { mal_id: 5, title: "Cinq", synopsis: "à jeter" } },
       { id: "a", key: "inconnue", label: 12, anime: { mal_id: "zéro" } },       // identifiant en double, catégorie inconnue, nom non texte, animé sans identifiant
@@ -455,6 +490,124 @@ test("grille relue du stockage : texte abîmé, cases invalides et trop nombreus
   filled = setCellAnime(filled, filled.cells[0].id, a26(7, { image_url: "a.jpg", score: 8.5, popularity: 33 }));
   filled = renameCell(filled, filled.cells[1].id, "Mon préféré");
   assert.deepEqual(sanitizeGrid(JSON.stringify(filled), ids), filled);
+  // toutes les catégories du catalogue sont gardées à la relecture (pas seulement celles de la grille de départ)
+  const every = { v: 2, cells: GRID_KEYS.map((key, i) => ({ id: `k${i}`, key, label: null, anime: null })).slice(0, MAX_GRID_CELLS) };
+  assert.deepEqual(sanitizeGrid(every, ids).cells.map((c) => c.key), GRID_KEYS.slice(0, MAX_GRID_CELLS));
+});
+
+test("ajouter une catégorie du catalogue : à la fin, une seule fois, jamais une catégorie inconnue, jamais au-delà du plafond", () => {
+  const ids = seqIds();
+  let g = defaultGrid(ids);
+  assert.deepEqual([...usedCategories(g)].sort(), [...DEFAULT_GRID_KEYS].sort());
+  const missing = GRID_KEYS.filter((k) => !DEFAULT_GRID_KEYS.includes(k));
+  assert.ok(missing.length >= 15, `${missing.length} catégories à ajouter`);
+  g = addCategory(g, "duo", ids);
+  assert.equal(g.cells.length, 17);
+  assert.deepEqual(g.cells[16], { id: g.cells[16].id, key: "duo", label: null, anime: null });
+  assert.equal(addCategory(g, "duo", ids), g, "déjà dans la grille : inchangée");
+  assert.equal(addCategory(g, "ost", ids), g, "une catégorie de départ déjà là : inchangée");
+  assert.equal(addCategory(g, "inconnue", ids), g);
+  assert.equal(addCategory(g, null, ids), g);
+  assert.equal(addCategory(g, "__proto__", ids), g);
+  // une catégorie renommée reste « déjà là »
+  const renamed = renameCell(g, g.cells[16].id, "Mon duo");
+  assert.equal(addCategory(renamed, "duo", ids), renamed);
+  // une catégorie retirée peut être rajoutée
+  const without = removeCell(g, g.cells[16].id);
+  assert.equal(addCategory(without, "duo", ids).cells.length, 17);
+  // le plafond
+  let full = defaultGrid(ids);
+  for (const key of missing) full = addCategory(full, key, ids);
+  assert.equal(full.cells.length, Math.min(MAX_GRID_CELLS, GRID_KEYS.length));
+  if (GRID_KEYS.length > MAX_GRID_CELLS) assert.equal(addCategory(full, missing.at(-1), ids), full, "grille pleine : inchangée");
+  assert.equal(new Set(full.cells.map((c) => c.key)).size, full.cells.length, "jamais deux fois la même catégorie");
+  // on ne touche jamais à la grille d'origine
+  assert.equal(defaultGrid(ids).cells.length, 16);
+});
+
+test("anciennes grilles (version 1, neuf cases) : les nouvelles cases par défaut sont ajoutées à la suite, une seule fois, sans rien perdre", () => {
+  const ids = seqIds();
+  const legacyKeys = ["animation", "ost", "story", "mc_m", "best", "mc_f", "villain", "surprise", "letdown"];
+  const saved = {
+    v: 1, title: "Ma grille",
+    cells: legacyKeys.map((key, i) => ({ id: `old${i}`, key, label: i === 1 ? "Ma musique" : null, anime: i % 2 ? { mal_id: 100 + i, title: `A${i}` } : null })),
+  };
+  // sans numéro de version (le tout premier format) : même traitement
+  for (const raw of [saved, JSON.stringify(saved), { ...saved, v: undefined }]) {
+    const g = sanitizeGrid(raw, ids);
+    assert.equal(g.v, 2);
+    assert.equal(g.title, "Ma grille");
+    assert.equal(g.cells.length, 16, "9 anciennes + 7 nouvelles");
+    assert.deepEqual(g.cells.slice(0, 9).map((c) => c.id), saved.cells.map((c) => c.id), "les anciennes cases gardent leur place et leur identifiant");
+    assert.deepEqual(g.cells.slice(0, 9).map((c) => c.anime?.mal_id ?? null), saved.cells.map((c) => c.anime?.mal_id ?? null), "leurs animés aussi");
+    assert.equal(g.cells[1].label, "Ma musique", "et leurs noms");
+    assert.deepEqual(g.cells.slice(9).map((c) => c.key), ["side", "opening", "ending", "fight", "art", "romance", "comedy"], "les nouvelles, dans l'ordre de la grille de départ");
+    assert.ok(g.cells.slice(9).every((c) => c.anime === null && c.label === null));
+    assert.equal(new Set(g.cells.map((c) => c.id)).size, 16);
+    // une fois en version 2, relire ne rajoute plus rien : ce que la personne retire reste retiré
+    const trimmed = removeCell(g, g.cells[9].id);
+    const again = sanitizeGrid(JSON.stringify(trimmed), ids);
+    assert.deepEqual(again, trimmed);
+    assert.equal(again.cells.length, 15);
+  }
+  // une catégorie nouvelle déjà présente (ajoutée à la main) n'est pas ajoutée une 2e fois ; les cases perso restent avant les nouvelles
+  const mixed = sanitizeGrid({ v: 1, cells: [{ id: "x1", key: "ost" }, { id: "x2", key: null, label: "Perso" }, { id: "x3", key: "fight" }] }, ids);
+  assert.deepEqual(mixed.cells.map((c) => c.key), ["ost", null, "fight", "side", "opening", "ending", "art", "romance", "comedy"]);
+  // une grille entièrement personnelle n'est pas touchée
+  const custom = sanitizeGrid({ v: 1, cells: [{ id: "p1", key: null, label: "Mon top" }, { id: "p2", key: null, label: "Mon flop" }] }, ids);
+  assert.deepEqual(custom.cells.map((c) => c.label), ["Mon top", "Mon flop"]);
+  assert.equal(custom.v, 2);
+  // jamais au-delà du plafond
+  const big = sanitizeGrid({ v: 1, cells: [{ id: "k0", key: "ost" }, ...Array.from({ length: 21 }, (_, i) => ({ id: `n${i}`, key: null, label: `case ${i}` }))] }, ids);
+  assert.equal(big.cells.length, MAX_GRID_CELLS, "22 cases + 3 nouvelles seulement");
+  assert.deepEqual(big.cells.slice(22).map((c) => c.key), ["side", "opening", "ending"]);
+  // une grille déjà en version 2 n'est jamais complétée
+  assert.equal(sanitizeGrid({ v: 2, cells: [{ id: "k0", key: "ost" }] }, ids).cells.length, 1);
+  // stockage : la grille d'avant se relit enrichie, puis s'enregistre en version 2
+  const store = new Map([[gridKey("brice"), JSON.stringify(saved)]]);
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const loaded = readGrid(storage, "brice", ids);
+  assert.equal(loaded.cells.length, 16);
+  writeGrid(storage, "brice", loaded);
+  assert.equal(JSON.parse(store.get(gridKey("brice"))).v, 2);
+  assert.deepEqual(readGrid(storage, "brice", ids), loaded);
+});
+
+test("grille à l'écran : le catalogue s'ouvre sous la carte (jamais dans l'image exportée), 3 colonnes sur téléphone, textes dans les deux langues", () => {
+  const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const panel = read("components/awards/GridPanel.jsx");
+  const catalog = read("components/awards/CategoryCatalog.jsx");
+  assert.match(panel, /import \{ CategoryCatalog \} from "\.\/CategoryCatalog\.jsx"/);
+  const iCard = panel.indexOf('data-testid="grid-card"'), iAdd = panel.indexOf('data-testid="grid-add"'), iCat = panel.indexOf("<CategoryCatalog");
+  assert.ok(iCard > 0 && iCard < iAdd && iAdd < iCat, "ordre : carte exportée, boutons, catalogue");
+  assert.match(panel, /gridColumns\(grid\.cells\.length\)/);
+  assert.match(panel, /3: "grid-cols-3"/);
+  assert.match(panel, /4: "grid-cols-3 min-\[560px\]:grid-cols-4"/, "4 colonnes seulement sur écran large");
+  assert.match(panel, /5: "grid-cols-3 min-\[560px\]:grid-cols-4 min-\[860px\]:grid-cols-5"/);
+  assert.doesNotMatch(panel, /repeat\(3, minmax/, "plus de colonnes écrites en dur");
+  assert.match(panel, /aria-expanded=\{catalogOpen\}/);
+  // l'image exportée a toujours la mise en page « grand écran » (même image sur téléphone et ordinateur) : la copie dessinée est remise en forme, pas la carte affichée
+  assert.match(panel, /adjustClone: \(doc\) =>/);
+  assert.match(panel, /data-export-card=""/);
+  assert.match(panel, /data-export-cells=""/);
+  assert.match(panel, /exportLayout\(grid\.cells\.length\)/);
+  assert.match(read("utils/posterExport.js"), /adjustClone\?\.\(doc\)/);
+  assert.match(catalog, /data-keep-bright=""/, "îlot sombre : mêmes couleurs en thème clair et sombre");
+  assert.match(catalog, /role="status"/, "l'ajout est annoncé aux lecteurs d'écran");
+  assert.match(catalog, /key === "Escape"/, "Échap ferme le catalogue");
+  assert.match(catalog, /GRID_CATALOG\.map/, "le catalogue affiche tous les groupes");
+  const fr = AWARDS_I18N.fr, en = AWARDS_I18N.en;
+  for (const k of ["gridHint", "addCell", "gridFull", "catalogTitle", "catalogHint", "catalogCount", "catalogUsed", "catalogAdded", "catalogCustom", "catalogClose", "catalogDone", "catalogGroups"]) {
+    assert.ok(k in fr && k in en, k);
+    assert.equal(typeof fr[k], typeof en[k], `${k} : même type dans les deux langues`);
+  }
+  for (const t of [fr, en]) {
+    assert.ok(t.gridHint(25).includes("25") && t.gridFull(25).includes("25"));
+    assert.ok(t.catalogCount(7, 25).includes("7") && t.catalogCount(7, 25).includes("25"));
+    assert.ok(t.catalogAdded("Meilleur combat").includes("Meilleur combat"));
+  }
+  assert.equal(fr.addCell, "+ Ajouter une catégorie");
+  assert.equal(en.addCell, "+ Add a category");
 });
 
 // ── Mon top 3 : les 3 places ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -528,11 +681,11 @@ test("sauvegarde locale de la grille : par pseudo, relue à l'identique, jamais 
   assert.deepEqual(readGrid(store, "alice", ids), g);
   assert.equal(readGrid(store, "bob", ids).cells.every((c) => !c.anime), true, "un autre compte repart d'une grille vide");
   assert.notEqual(gridKey("alice"), gridKey("bob"));
-  assert.equal(readGrid(store, "", ids).cells.length, 9);
+  assert.equal(readGrid(store, "", ids).cells.length, 16);
   const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-  assert.equal(readGrid(broken, "alice", ids).cells.length, 9);
+  assert.equal(readGrid(broken, "alice", ids).cells.length, 16);
   assert.doesNotThrow(() => writeGrid(broken, "alice", g));
-  assert.equal(readGrid(undefined, "alice", ids).cells.length, 9);
+  assert.equal(readGrid(undefined, "alice", ids).cells.length, 16);
 });
 
 test("sauvegarde locale du brouillon du top 3 : places + ce que le serveur a déjà reçu", () => {

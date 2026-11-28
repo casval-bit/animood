@@ -1,9 +1,16 @@
-// ─── Carte de survol des affiches — appli de bureau uniquement ──────────────────────────────────────────────────────────────────
-// Marquer un temps d'arrêt (~0,4 s) sur une affiche (recherche, profil, moodboard…) ouvre une petite carte à côté d'elle : infos de l'animé
-// et actions immédiates — note en demi-étoiles, vu, highlight, watchlist, statut, listes — sans ouvrir la fiche. Inspiré de la carte de survol de Millimetre.
+// ─── Carte des affiches : survol à la souris, appui long au doigt — site, appli de bureau et APK ──────────────────────────────────
+// Marquer un temps d'arrêt (~0,4 s) sur une affiche (recherche, profil, moodboard…) avec la souris, ou la garder le doigt posé (~0,5 s) sur un écran
+// tactile, ouvre une petite carte à côté d'elle : infos de l'animé et actions immédiates — note en demi-étoiles, vu, highlight, watchlist, statut,
+// listes — sans ouvrir la fiche. Inspiré de la carte de survol de Millimetre.
 //   · une seule instance, montée dans App.jsx (Shell) ; les affiches se signalent avec {...quickProps(id)} (attribut data-quick-anime, utils/quickActions.js) ;
-//   · le minutage (arrêt, passage d'une affiche à l'autre, délai de grâce) est dans utils/hoverIntent.js, les changements du profil dans utils/quickActions.js : tous deux testés ;
-//   · la carte est un îlot sombre (data-keep-bright) : lisible dans les deux thèmes ; elle ne recouvre jamais l'en-tête (84 px, zone « déplacer la fenêtre »).
+//   · le minutage de la souris (arrêt, passage d'une affiche à l'autre, délai de grâce) est dans utils/hoverIntent.js, celui du doigt (appui long, tolérance de
+//     mouvement, « clic » de fin de geste avalé) dans utils/longPress.js, les changements du profil dans utils/quickActions.js : tous trois testés ;
+//   · au doigt, la carte reste ouverte jusqu'à un toucher ailleurs, un défilement ou la touche Échap ; une affiche touchée brièvement ouvre sa fiche comme avant ;
+//   · à la souris, une carte écartée (clic, Échap, titre de la carte → fiche) ne se rouvre pas sous un pointeur resté immobile — le navigateur lui renvoie une
+//     « entrée » sur l'affiche que la carte cachait, et sinon elle réapparaîtrait par-dessus la fiche — ; et elle ne s'ouvre que si l'affiche est vraiment
+//     sous le pointeur (pas cachée par une fenêtre ouverte entre-temps) ;
+//   · la carte est un îlot sombre (data-keep-bright) : lisible dans les deux thèmes ; elle ne recouvre jamais l'en-tête (84 px dans l'appli de bureau, où c'est
+//     aussi la zone « déplacer la fenêtre ») ; sur téléphone elle se cale sur la largeur de l'écran et ses étoiles grossissent (index.css).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../context/useApp.js";
@@ -14,10 +21,11 @@ import { apiCache, supabaseRowToAnime } from "../api/jikan.js";
 import { saveUserScore } from "../api/userVotes.js";
 import { overlayProps } from "../utils/desktopWindow.js";
 import { createHoverIntent } from "../utils/hoverIntent.js";
+import { createLongPress } from "../utils/longPress.js";
 import {
   STATUS_CHOICES, hasWatched, isOnWatchlist, isHighlighted, scoreOf, statusOf, listsContaining,
   withWatchedToggled, withWatchlistToggled, withHighlightToggled, withStatus, withRating, withListToggled,
-  scoreForStar, starFills, placeCard,
+  scoreForStar, starFills, placeCard, keepCard,
 } from "../utils/quickActions.js";
 import { episodeMinutes, genreNames, studioNames, yearOf, popularityRank, posterOf } from "../utils/animeFacts.js";
 import { QUICK_CARD_I18N } from "../constants/quickCardI18n.js";
@@ -25,7 +33,8 @@ import { COMMON_I18N } from "../constants/commonI18n.js";
 import { STATUS_LABELS, STATUS_COLORS } from "../constants/statuses.js";
 import { BookmarkIcon, EyeIcon } from "./ui.jsx";
 
-const CARD_W = 372;
+// 372 px sur un écran large ; sur téléphone, la largeur de l'écran moins une marge de 12 px de chaque côté
+const CARD_W = "min(372px, calc(100vw - 24px))";
 const GOLD = "#fbbf24";
 
 // ── Données : une ligne de anime_cache par animé et par session (ou ce que la fiche animé a déjà chargé) ─────────────────────────
@@ -53,10 +62,21 @@ function seedFromElement(el) {
   return { title: (img?.getAttribute("alt") || "").trim(), img: img?.currentSrc || img?.getAttribute("src") || "" };
 }
 
+// ── Souris : où est le pointeur, et sur quoi ──────────────────────────────────────────────────────────────────────────
+const pointer = { x: NaN, y: NaN };                          // dernière position connue de la souris (ou du stylet)
+const inCard = (node) => node instanceof Element && !!node.closest("[data-quick-card]");
+const posterAt = (node) => (node instanceof Element && !inCard(node) ? node.closest("[data-quick-anime]") : null);
+/** L'affiche est-elle bien ce qui se trouve sous le pointeur ? Une fenêtre ouverte par-dessus pendant le temps d'arrêt la cache : alors rien ne s'ouvre. Position inconnue : on ne bloque rien. */
+function isUnderPointer(poster) {
+  if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return true;
+  const hit = document.elementFromPoint(pointer.x, pointer.y);
+  return !!hit && posterAt(hit) === poster;
+}
+
 // ── Petits éléments d'interface ─────────────────────────────────────────────────────────────────────────────────────────────
 function StarShape({ color }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
+    <svg width="100%" height="100%" viewBox="0 0 24 24" aria-hidden="true" style={{ display: "block" }}>
       <path d="M12 2.6l2.8 5.9 6.4.9-4.7 4.5 1.1 6.4L12 17.2l-5.6 3.1 1.1-6.4L2.8 9.4l6.4-.9z" fill={color} />
     </svg>
   );
@@ -68,7 +88,7 @@ function Stars({ score, preview, onHover, onRate, t }) {
   return (
     <div role="group" aria-label={t.yourRating} onPointerLeave={() => onHover(0)} style={{ display: "flex", gap: 2 }}>
       {fills.map((f, i) => (
-        <span key={i} style={{ position: "relative", display: "inline-block", width: 24, height: 24 }}>
+        <span key={i} style={{ position: "relative", display: "inline-block", flexShrink: 0, width: "var(--qc-star, 24px)", height: "var(--qc-star, 24px)" }}>
           <StarShape color="rgba(var(--fg-rgb),0.22)" />
           <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${f * 100}%`, overflow: "hidden" }}>
             <StarShape color={GOLD} />
@@ -117,7 +137,7 @@ function PanelButton({ open, onClick, children, label }) {
 }
 
 // ── La carte ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-function QuickCard({ el, id, onClose, onOpenDetail }) {
+function QuickCard({ el, id, onClose, onDismiss, onOpenDetail }) {
   const { me, saveMe, myUsername } = useApp();
   const { lang } = useLang();
   const { playSound } = useSound();
@@ -140,12 +160,15 @@ function QuickCard({ el, id, onClose, onOpenDetail }) {
     return () => { alive = false; };
   }, [id, hasRow]);
 
-  // Position : à côté de l'affiche, mesurée avant l'affichage ; suit les changements de hauteur (données qui arrivent, volet ouvert)
+  // Position : à côté de l'affiche, mesurée avant l'affichage ; puis, si la hauteur change (données qui arrivent, volet ouvert), elle ne saute pas : elle reste en place
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return undefined;
+    let placed = null;
     const place = () => {
-      const p = placeCard(el.getBoundingClientRect(), { w: node.offsetWidth, h: node.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
+      const size = { w: node.offsetWidth, h: node.offsetHeight }, view = { w: window.innerWidth, h: window.innerHeight };
+      const p = placed ? keepCard(placed, size, view) : placeCard(el.getBoundingClientRect(), size, view);
+      placed = p;
       node.style.left = `${Math.round(p.x)}px`;
       node.style.top = `${Math.round(p.y)}px`;
       node.dataset.side = p.side;
@@ -189,7 +212,7 @@ function QuickCard({ el, id, onClose, onOpenDetail }) {
   };
   const openSheet = () => {
     const anime = row ? (row.images ? row : supabaseRowToAnime(row)) : { mal_id: id, title, images: { jpg: { image_url: poster, large_image_url: poster } } };
-    onClose();
+    onDismiss();                                            // la fiche s'ouvre : la carte part, et ne se rouvre pas sous le pointeur resté sur place
     onOpenDetail?.({ ...anime, mal_id: id });
   };
 
@@ -229,7 +252,7 @@ function QuickCard({ el, id, onClose, onOpenDetail }) {
 
       {/* ── Actions ── */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px 12px", borderTop: "1px solid rgba(var(--fg-rgb),0.08)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <span style={{ width: 46, fontSize: 11, fontWeight: 700, color: "var(--text-2)" }}>{t.yourRating}</span>
           <Stars score={score} preview={hover} onHover={setHover} onRate={rate} t={t} />
           <span data-quick-score="" style={{ minWidth: 38, fontSize: 11.5, fontWeight: 800, color: shown ? GOLD : "var(--text-3)" }}>{shown ? t.ratingOf(shown) : "—"}</span>
@@ -301,7 +324,7 @@ function QuickCard({ el, id, onClose, onOpenDetail }) {
   );
 }
 
-// ── L'hôte : écoute le survol de toute la page (délégation sur data-quick-anime) et affiche la carte ────────────────────────────
+// ── L'hôte : écoute la souris et le doigt sur toute la page (délégation sur data-quick-anime) et affiche la carte ──────────────────────
 let showCount = 0;
 
 export function QuickCardHost({ onOpenDetail }) {
@@ -309,43 +332,78 @@ export function QuickCardHost({ onOpenDetail }) {
   const [intent] = useState(() => createHoverIntent({
     onShow: (el) => setActive({ el, id: Number(el.getAttribute("data-quick-anime")), n: ++showCount }),
     onHide: () => setActive(null),
+    canShow: isUnderPointer,
   }));
+  // Appui long (doigt) : la carte s'ouvre d'un coup, sans attendre l'arrêt de la souris
+  const [press] = useState(() => createLongPress({ onLongPress: (el) => { if (el?.isConnected) intent.showNow(el); } }));
 
   useEffect(() => {
-    const inCard = (node) => node instanceof Element && !!node.closest("[data-quick-card]");
-    const mouseLike = (e) => !e.pointerType || e.pointerType === "mouse" || e.pointerType === "pen";   // un doigt qui touche l'écran n'ouvre pas la carte
-    const onOver = (e) => {
-      if (!mouseLike(e) || !(e.target instanceof Element)) return;
-      if (inCard(e.target)) { intent.overCard(); return; }
-      const poster = e.target.closest("[data-quick-anime]");
+    const mouseLike = (e) => !e.pointerType || e.pointerType === "mouse" || e.pointerType === "pen";   // souris et stylet : survol
+    const touchLike = (e) => e.pointerType === "touch";                                                // doigt : appui long
+    const hover = (node) => {
+      if (inCard(node)) { intent.overCard(); return; }
+      const poster = node.closest("[data-quick-anime]");
       if (poster) intent.overTarget(poster); else intent.leave();
     };
-    const onOut = (e) => { if (!e.relatedTarget) intent.leave(); };                   // le pointeur sort de la fenêtre
-    const onDown = (e) => { if (!inCard(e.target)) intent.hideNow(); };               // clic ailleurs (l'affiche elle-même ouvre sa fiche)
-    const onKey = (e) => { if (e.key === "Escape" && intent.isOpen()) { e.stopPropagation(); intent.hideNow(); } };
+    const onOver = (e) => {
+      if (!mouseLike(e) || !(e.target instanceof Element)) return;
+      pointer.x = e.clientX; pointer.y = e.clientY;
+      if (intent.isQuiet() && !intent.moved(e.clientX, e.clientY)) return;               // carte écartée et pointeur immobile : l'« entrée » renvoyée par le navigateur ne compte pas
+      hover(e.target);
+    };
+    const onOut = (e) => { if (mouseLike(e) && !e.relatedTarget) intent.leave(); };   // la souris sort de la fenêtre (un doigt qui se lève ne ferme rien)
+    const onDown = (e) => {
+      if (!inCard(e.target)) { if (mouseLike(e)) intent.dismiss(e.clientX, e.clientY); else intent.hideNow(); }   // clic ou toucher ailleurs (l'affiche elle-même ouvre sa fiche)
+      const poster = touchLike(e) ? posterAt(e.target) : null;
+      if (poster) press.down(e.clientX, e.clientY, poster); else press.clear();
+    };
+    const onMove = (e) => {
+      if (touchLike(e)) { press.move(e.clientX, e.clientY); return; }
+      if (!mouseLike(e) || !(e.target instanceof Element)) return;
+      pointer.x = e.clientX; pointer.y = e.clientY;
+      if (intent.isQuiet() && intent.moved(e.clientX, e.clientY)) hover(e.target);       // le pointeur repart : le survol reprend, même sans nouvelle « entrée » sur une affiche
+    };
+    const onUp = (e) => { if (touchLike(e)) press.up(); };                             // doigt levé, ou geste repris par le défilement (pointercancel)
+    // Après un appui long, le navigateur peut envoyer un « clic » à la levée du doigt : il n'ouvrirait que la fiche, par-dessus la carte
+    const onClick = (e) => { if (press.swallowClick()) { e.preventDefault(); e.stopPropagation(); } };
+    // …et un menu contextuel (« enregistrer l'image », sélection de texte) : pas sur une affiche qu'on est en train d'appuyer longuement
+    const onContext = (e) => { if ((press.pending() || press.recentlyFired()) && posterAt(e.target)) e.preventDefault(); };
+    const onKey = (e) => { if (e.key === "Escape" && intent.isOpen()) { e.stopPropagation(); intent.dismiss(pointer.x, pointer.y); } };
     const hide = () => intent.hideNow();
+    const onScroll = (e) => { if (!inCard(e.target)) intent.hideNow(); };             // défilement de la page ou d'une liste ; pas celui de la liste de la carte
     const onVisibility = () => { if (document.hidden) intent.hideNow(); };
     document.addEventListener("pointerover", onOver, true);
     document.addEventListener("pointerout", onOut, true);
     document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("pointermove", onMove, true);
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("contextmenu", onContext, true);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("scroll", hide, true);                                    // défilement de la page ou d'une liste : l'affiche bouge, la carte part
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", hide);
     window.addEventListener("blur", hide);
     return () => {
       document.removeEventListener("pointerover", onOver, true);
       document.removeEventListener("pointerout", onOut, true);
       document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointermove", onMove, true);
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("contextmenu", onContext, true);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", hide);
       window.removeEventListener("blur", hide);
       intent.dispose();
+      press.dispose();
     };
-  }, [intent]);
+  }, [intent, press]);
 
   if (!active || !(active.id > 0) || typeof document === "undefined") return null;
-  return createPortal(<QuickCard key={active.n} el={active.el} id={active.id} onClose={intent.hideNow} onOpenDetail={onOpenDetail} />, document.body);
+  return createPortal(<QuickCard key={active.n} el={active.el} id={active.id} onClose={intent.hideNow} onDismiss={() => intent.dismiss(pointer.x, pointer.y)} onOpenDetail={onOpenDetail} />, document.body);
 }

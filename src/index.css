@@ -306,21 +306,28 @@ html[data-app="desktop"] [data-titlebar] :is(button, a, input, select, textarea,
 }
 .animate-glow-breathe { animation: glow-breathe 2.5s ease-in-out infinite; }
 
-/* Carte de survol des affiches (components/QuickCardHost.jsx) : elle apparaît du côté de l'affiche, en un souffle. */
+/* Carte des affiches (components/QuickCardHost.jsx) : elle apparaît du côté de l'affiche, en un souffle. Partout : site, appli de bureau, APK. */
 @keyframes quick-pop {
   from { opacity: 0; transform: translateX(var(--quick-dx, 0)) scale(.97); }
   to   { opacity: 1; transform: none; }
 }
-html[data-app="desktop"] .quick-card { animation: quick-pop .14s ease-out both; transform-origin: top left; }
-html[data-app="desktop"] .quick-card[data-side="right"] { --quick-dx: -8px; }
-html[data-app="desktop"] .quick-card[data-side="left"]  { --quick-dx: 8px; transform-origin: top right; }
+.quick-card { --qc-star: 24px; animation: quick-pop .14s ease-out both; transform-origin: top left; }
+.quick-card[data-side="right"] { --quick-dx: -8px; }
+.quick-card[data-side="left"]  { --quick-dx: 8px; transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) {
-  html[data-app="desktop"] .quick-card { animation: none; }
+  .quick-card { animation: none; }
+}
+/* Au doigt : étoiles plus grosses (cinq étoiles + note + croix tiennent sur 360 px), et l'affiche appuyée longuement ne démarre pas une sélection de texte */
+@media (pointer: coarse) {
+  .quick-card { --qc-star: clamp(28px, 9.4vw, 34px); }
+}
+@media (hover: none) {
+  [data-quick-anime], [data-quick-anime] * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
 
 /* Compatibilité (components/CompatibilityPanel.jsx) : la jauge se remplit à l'ouverture. */
 @keyframes compat-fill { from { stroke-dasharray: 0 400; } }
-html[data-app="desktop"] .compat-gauge-arc { animation: compat-fill .9s cubic-bezier(.22, 1, .36, 1) both; }
+.compat-gauge-arc { animation: compat-fill .9s cubic-bezier(.22, 1, .36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  html[data-app="desktop"] .compat-gauge-arc { animation: none; }
+  .compat-gauge-arc { animation: none; }
 }
