@@ -311,15 +311,15 @@ html[data-app="desktop"] [data-titlebar] :is(button, a, input, select, textarea,
   from { opacity: 0; transform: translateX(var(--quick-dx, 0)) scale(.97); }
   to   { opacity: 1; transform: none; }
 }
-.quick-card { --qc-star: 24px; animation: quick-pop .14s ease-out both; transform-origin: top left; }
+.quick-card { --qc-star: 26px; --qc-cell: 30px; animation: quick-pop .14s ease-out both; transform-origin: top left; }
 .quick-card[data-side="right"] { --quick-dx: -8px; }
 .quick-card[data-side="left"]  { --quick-dx: 8px; transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) {
   .quick-card { animation: none; }
 }
-/* Au doigt : étoiles plus grosses (cinq étoiles + note + croix tiennent sur 360 px), et l'affiche appuyée longuement ne démarre pas une sélection de texte */
+/* Au doigt : cases plus hautes (les dix étoiles se partagent la largeur de la carte, 31 px chacune sur 360 px), et l'affiche appuyée longuement ne démarre pas une sélection de texte */
 @media (pointer: coarse) {
-  .quick-card { --qc-star: clamp(28px, 9.4vw, 34px); }
+  .quick-card { --qc-star: 28px; --qc-cell: 42px; }
 }
 @media (hover: none) {
   [data-quick-anime], [data-quick-anime] * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

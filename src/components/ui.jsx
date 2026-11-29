@@ -178,12 +178,9 @@ export function QuickActionIcons({ anime, variant = "watched" }) {
   );
 }
 
+// Note de la communauté (MyAnimeList) sur une affiche : « ★ 8.9 », sur 10 comme partout dans le site (jamais 5 étoiles). Rien si l'animé n'a pas de note.
 export function StarRatingDisplay({ score }) {
-  const filled = Math.max(0, Math.min(5, Math.round((score||0)/2)));
-  return (
-    <span className="text-xs tracking-tight">
-      <span className="text-amber-400">{"★".repeat(filled)}</span>
-      <span className="text-slate-700">{"★".repeat(5-filled)}</span>
-    </span>
-  );
+  const n = Number(score);
+  if (!(n > 0)) return null;
+  return <span className="text-xs font-extrabold tracking-tight text-amber-400" title={`${n.toFixed(1)}/10`}>★ {n.toFixed(1)}</span>;
 }

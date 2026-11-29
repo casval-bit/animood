@@ -1,6 +1,6 @@
 // ─── Carte des affiches : survol à la souris, appui long au doigt — site, appli de bureau et APK ──────────────────────────────────
 // Marquer un temps d'arrêt (~0,4 s) sur une affiche (recherche, profil, moodboard…) avec la souris, ou la garder le doigt posé (~0,5 s) sur un écran
-// tactile, ouvre une petite carte à côté d'elle : infos de l'animé et actions immédiates — note en demi-étoiles, vu, highlight, watchlist, statut,
+// tactile, ouvre une petite carte à côté d'elle : infos de l'animé et actions immédiates — note sur 10 (dix étoiles), vu, highlight, watchlist, statut,
 // listes — sans ouvrir la fiche. Inspiré de la carte de survol de Millimetre.
 //   · une seule instance, montée dans App.jsx (Shell) ; les affiches se signalent avec {...quickProps(id)} (attribut data-quick-anime, utils/quickActions.js) ;
 //   · le minutage de la souris (arrêt, passage d'une affiche à l'autre, délai de grâce) est dans utils/hoverIntent.js, celui du doigt (appui long, tolérance de
@@ -25,7 +25,7 @@ import { createLongPress } from "../utils/longPress.js";
 import {
   STATUS_CHOICES, hasWatched, isOnWatchlist, isHighlighted, scoreOf, statusOf, listsContaining,
   withWatchedToggled, withWatchlistToggled, withHighlightToggled, withStatus, withRating, withListToggled,
-  scoreForStar, starFills, placeCard, keepCard,
+  starFills, placeCard, keepCard,
 } from "../utils/quickActions.js";
 import { episodeMinutes, genreNames, studioNames, yearOf, popularityRank, posterOf } from "../utils/animeFacts.js";
 import { QUICK_CARD_I18N } from "../constants/quickCardI18n.js";
@@ -82,23 +82,19 @@ function StarShape({ color }) {
   );
 }
 
-/** 5 étoiles en deux moitiés : chaque moitié est un bouton (1 à 10). */
+/** Dix étoiles, une par point : chacune est un bouton (1 à 10), comme dans la fiche de l'animé. Les cases se touchent : survoler la rangée ne laisse aucun trou. */
 function Stars({ score, preview, onHover, onRate, t }) {
   const fills = starFills(preview || score);
   return (
-    <div role="group" aria-label={t.yourRating} onPointerLeave={() => onHover(0)} style={{ display: "flex", gap: 2 }}>
+    <div role="group" aria-label={t.yourRating} onPointerLeave={() => onHover(0)} style={{ display: "flex" }}>
       {fills.map((f, i) => (
-        <span key={i} style={{ position: "relative", display: "inline-block", flexShrink: 0, width: "var(--qc-star, 24px)", height: "var(--qc-star, 24px)" }}>
-          <StarShape color="rgba(var(--fg-rgb),0.22)" />
-          <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${f * 100}%`, overflow: "hidden" }}>
-            <StarShape color={GOLD} />
+        <button key={i} type="button" data-quick-star={i + 1} aria-label={t.rateTitle(i + 1)} title={t.rateTitle(i + 1)} aria-pressed={score === i + 1}
+          onPointerEnter={() => onHover(i + 1)} onClick={() => onRate(i + 1)}
+          style={{ flex: "1 1 0", minWidth: 0, height: "var(--qc-cell, 30px)", padding: 0, border: 0, background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <span aria-hidden="true" style={{ display: "block", width: "min(var(--qc-star, 26px), 100%)", aspectRatio: "1" }}>
+            <StarShape color={f ? GOLD : "rgba(var(--fg-rgb),0.22)"} />
           </span>
-          {[scoreForStar(i + 1, true), scoreForStar(i + 1, false)].map((s, half) => (
-            <button key={s} type="button" data-quick-star={s} aria-label={t.rateTitle(s)} title={t.rateTitle(s)}
-              onPointerEnter={() => onHover(s)} onClick={() => onRate(s)}
-              style={{ position: "absolute", top: 0, bottom: 0, left: half ? "50%" : 0, width: "50%", padding: 0, border: 0, background: "transparent", cursor: "pointer" }} />
-          ))}
-        </span>
+        </button>
       ))}
     </div>
   );
@@ -252,14 +248,16 @@ function QuickCard({ el, id, onClose, onDismiss, onOpenDetail }) {
 
       {/* ── Actions ── */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px 12px", borderTop: "1px solid rgba(var(--fg-rgb),0.08)" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          <span style={{ width: 46, fontSize: 11, fontWeight: 700, color: "var(--text-2)" }}>{t.yourRating}</span>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 22 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-2)" }}>{t.yourRating}</span>
+            <span data-quick-score="" style={{ marginLeft: "auto", fontSize: 12, fontWeight: 800, color: shown ? GOLD : "var(--text-3)" }}>{shown ? t.ratingOf(shown) : "—"}</span>
+            {score > 0 && (
+              <button type="button" onClick={() => rate(score)} title={t.clearRating} aria-label={t.clearRating}
+                style={{ width: 22, height: 22, borderRadius: 999, border: "1px solid rgba(var(--fg-rgb),0.12)", background: "rgba(var(--fg-rgb),0.06)", color: "var(--text-2)", cursor: "pointer", fontSize: 12, lineHeight: 1 }}>×</button>
+            )}
+          </div>
           <Stars score={score} preview={hover} onHover={setHover} onRate={rate} t={t} />
-          <span data-quick-score="" style={{ minWidth: 38, fontSize: 11.5, fontWeight: 800, color: shown ? GOLD : "var(--text-3)" }}>{shown ? t.ratingOf(shown) : "—"}</span>
-          {score > 0 && (
-            <button type="button" onClick={() => rate(score)} title={t.clearRating} aria-label={t.clearRating}
-              style={{ marginLeft: "auto", width: 22, height: 22, borderRadius: 999, border: "1px solid rgba(var(--fg-rgb),0.12)", background: "rgba(var(--fg-rgb),0.06)", color: "var(--text-2)", cursor: "pointer", fontSize: 12, lineHeight: 1 }}>×</button>
-          )}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>

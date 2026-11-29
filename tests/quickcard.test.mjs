@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   STATUS_CHOICES, hasWatched, isOnWatchlist, isHighlighted, scoreOf, statusOf, listsContaining,
   withWatchedToggled, withWatchlistToggled, withHighlightToggled, withStatus, withRating, withListToggled,
-  STAR_COUNT, scoreForStar, starFills, placeCard, keepCard, quickProps,
+  STAR_COUNT, starFills, placeCard, keepCard, quickProps,
 } from "../src/utils/quickActions.js";
 import { createHoverIntent } from "../src/utils/hoverIntent.js";
 import {
@@ -127,17 +127,43 @@ test("un profil incomplet (anciens comptes) ne fait planter aucune action", () =
 });
 
 // ── Étoiles ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("étoiles : cinq étoiles, chacune en deux moitiés = une note de 1 à 10", () => {
-  assert.equal(STAR_COUNT, 5);
-  const scores = [];
-  for (let star = 1; star <= STAR_COUNT; star++) scores.push(scoreForStar(star, true), scoreForStar(star, false));
-  assert.deepEqual(scores, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.deepEqual(starFills(0), [0, 0, 0, 0, 0]);
-  assert.deepEqual(starFills(null), [0, 0, 0, 0, 0]);
-  assert.deepEqual(starFills(1), [0.5, 0, 0, 0, 0]);
-  assert.deepEqual(starFills(7), [1, 1, 1, 0.5, 0]);
-  assert.deepEqual(starFills(10), [1, 1, 1, 1, 1]);
-  assert.deepEqual(starFills(7.6), [1, 1, 1, 1, 0], "une note décimale (MAL) est arrondie");
+test("étoiles : dix étoiles, une par point (la note est sur 10 partout, jamais sur 5)", () => {
+  assert.equal(STAR_COUNT, 10);
+  const empty = Array(10).fill(0);
+  assert.deepEqual(starFills(0), empty);
+  assert.deepEqual(starFills(null), empty);
+  assert.deepEqual(starFills(undefined), empty);
+  assert.deepEqual(starFills("x"), empty);
+  assert.deepEqual(starFills(1), [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(starFills(7), [1, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(starFills(10), Array(10).fill(1));
+  assert.deepEqual(starFills(7.6), starFills(8), "une note décimale (import AniList) est arrondie");
+  assert.deepEqual(starFills(12), Array(10).fill(1), "au-delà de 10 : toutes pleines");
+  for (let n = 0; n <= 10; n++) assert.equal(starFills(n).reduce((a, b) => a + b, 0), n, `${n} étoiles pleines pour la note ${n}`);
+});
+
+test("notes sur 10 partout : la carte a dix boutons (un par point, sans demi-étoile) et l'affiche affiche « ★ 8.9 », plus aucune échelle sur 5", () => {
+  const card = readLF("src/components/QuickCardHost.jsx");
+  const stars = card.slice(card.indexOf("function Stars("), card.indexOf("function ActionButton"));
+  assert.match(stars, /fills\.map\(\(f, i\) =>/, "une case par étoile");
+  assert.match(stars, /data-quick-star=\{i \+ 1\}/, "le bouton n° i vaut la note i");
+  assert.match(stars, /onPointerEnter=\{\(\) => onHover\(i \+ 1\)\} onClick=\{\(\) => onRate\(i \+ 1\)\}/);
+  assert.ok(!/half|scoreForStar|width: "50%"/.test(stars), "plus de moitié d'étoile");
+  // le badge de note des affiches (recherche, moodboard) : un nombre sur 10
+  const ui = readLF("src/components/ui.jsx");
+  const badge = ui.slice(ui.indexOf("export function StarRatingDisplay"));
+  const badgeBody = badge.slice(0, badge.indexOf("\n}\n") + 3);
+  assert.match(badgeBody, /if \(!\(n > 0\)\) return null;/, "pas de badge sans note");
+  assert.match(badgeBody, /★ \{n\.toFixed\(1\)\}/);
+  assert.match(badgeBody, /title=\{`\$\{n\.toFixed\(1\)\}\/10`\}/);
+  // garde-fou sur tout le code : aucune rangée d'étoiles composée à la main, aucun « score / 2 » pour une note affichée
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : /\.jsx?$/.test(d.name) ? [path.join(dir, d.name)] : []));
+  for (const file of walk(path.join(root, "src"))) {
+    const code = fs.readFileSync(file, "utf8");
+    const rel = path.relative(root, file);
+    assert.ok(!/"★"\.repeat\(/.test(code), `${rel} : une rangée d'étoiles écrite à la main (la note est sur 10, en nombre ou en dix étoiles)`);
+    assert.ok(!/Math\.min\(5, Math\.round\(\(?\w+ ?\|\| ?0\)? ?\/ ?2\)\)/.test(code), `${rel} : note ramenée sur 5`);
+  }
 });
 
 // ── Minutage du survol ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -511,13 +537,14 @@ test("carte : îlot sombre lisible dans les deux thèmes, fenêtre qui ne dépla
   assert.match(card, /position: "fixed", zIndex: 400/);
   assert.match(card, /const p = placed \? keepCard\(placed, size, view\) : placeCard\(el\.getBoundingClientRect\(\), size, view\);/, "posée une fois, la carte ne saute plus quand sa taille change");
   const css = readLF("src/index.css");
-  assert.match(css, /^\.quick-card \{ --qc-star: 24px; animation: quick-pop/m, "animation sur le site aussi (plus limitée à html[data-app=desktop])");
+  assert.match(css, /^\.quick-card \{ --qc-star: 26px; --qc-cell: 30px; animation: quick-pop/m, "animation sur le site aussi (plus limitée à html[data-app=desktop])");
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.quick-card \{ animation: none; \}/);
   assert.ok(!/html\[data-app="desktop"\] \.quick-card/.test(css));
-  assert.match(css, /@media \(pointer: coarse\) \{\s*\.quick-card \{ --qc-star: clamp\(28px, 9\.4vw, 34px\); \}/, "étoiles plus grosses au doigt");
+  assert.match(css, /@media \(pointer: coarse\) \{\s*\.quick-card \{ --qc-star: 28px; --qc-cell: 42px; \}/, "cases plus hautes au doigt (les dix étoiles se partagent la largeur)");
   assert.match(css, /@media \(hover: none\) \{\s*\[data-quick-anime\], \[data-quick-anime\] \* \{[^}]*user-select: none/, "pas de sélection de texte sur une affiche appuyée");
   assert.match(card, /const CARD_W = "min\(372px, calc\(100vw - 24px\)\)"/, "largeur de l'écran moins 12 px de chaque côté sur téléphone");
-  assert.match(card, /width: "var\(--qc-star, 24px\)", height: "var\(--qc-star, 24px\)"/);
+  assert.match(card, /width: "min\(var\(--qc-star, 26px\), 100%\)", aspectRatio: "1"/, "l'étoile rétrécit si la case est plus étroite que son dessin");
+  assert.match(card, /height: "var\(--qc-cell, 30px\)"/);
   const fr = QUICK_CARD_I18N.fr, en = QUICK_CARD_I18N.en;
   assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
   for (const k of Object.keys(fr)) assert.equal(typeof fr[k], typeof en[k], k);

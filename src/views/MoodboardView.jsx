@@ -204,9 +204,11 @@ function MoodResultCard({ anime, selectedMoods, onClick, friendUsers, friendStat
               : t.friendLikedMany}
           </div>
         )}
-        <div className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-extrabold">
-          <StarRatingDisplay score={anime.score} />
-        </div>
+        {Number(anime.score) > 0 && (
+          <div className="absolute bottom-2 right-2 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-extrabold">
+            <StarRatingDisplay score={anime.score} />
+          </div>
+        )}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
         <div className="line-clamp-2 text-[14px] font-extrabold leading-tight text-slate-50">{anime.title}</div>

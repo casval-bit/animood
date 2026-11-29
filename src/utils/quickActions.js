@@ -65,15 +65,10 @@ export function withListToggled(me, listId, id) {
   return { ...me, customLists };
 }
 
-// ── Étoiles : 5 étoiles, chacune en deux moitiés = une note /10 ───────────────────────────────────────────────────────────
-export const STAR_COUNT = 5;
-/** Note /10 d'un clic sur l'étoile n° `star` (1 à 5), moitié gauche (`half`) ou entière. */
-export const scoreForStar = (star, half) => star * 2 - (half ? 1 : 0);
-/** Remplissage de chaque étoile (0, 0.5 ou 1) pour une note /10. */
-export const starFills = (score) => Array.from({ length: STAR_COUNT }, (_, i) => {
-  const v = Math.round(score || 0) - i * 2;
-  return v >= 2 ? 1 : v === 1 ? 0.5 : 0;
-});
+// ── Étoiles : dix étoiles, une par point — la note est sur 10 partout dans le site (comme dans la fiche d'un animé), jamais sur 5 ─────────────
+export const STAR_COUNT = 10;
+/** Pleine (1) ou vide (0) pour chacune des dix étoiles d'une note /10 ; une note décimale (venue d'un import) est arrondie. */
+export const starFills = (score) => Array.from({ length: STAR_COUNT }, (_, i) => (i + 1 <= Math.round(Number(score) || 0) ? 1 : 0));
 
 // ── Position de la carte ──────────────────────────────────────────────────────────────────────────────────────────────────
 /**
