@@ -3,7 +3,7 @@ import { useModalBack } from "../hooks/useModalBack.js";
 import { useSound } from "../context/SoundContext.jsx";
 import { overlayProps } from "../utils/desktopWindow.js";
 
-export function Modal({ onClose, children, maxWidth = "max-w-lg", bodyClassName = "" }) {
+export function Modal({ onClose, children, maxWidth = "max-w-lg", bodyClassName = "", url }) {
   const [visible, setVisible] = useState(false);
   const [closing, setClosing] = useState(false);
   const { playSound } = useSound();
@@ -11,7 +11,8 @@ export function Modal({ onClose, children, maxWidth = "max-w-lg", bodyClassName 
 
   // Pushes a history entry on mount so the browser/device back button
   // closes this modal instead of navigating away from the page underneath.
-  const requestClose = useModalBack(onClose);
+  // `url` : adresse partageable de la fenêtre (voir utils/shareLinks.js)
+  const requestClose = useModalBack(onClose, undefined, url);
 
   const close = () => {
     if(closing) return;

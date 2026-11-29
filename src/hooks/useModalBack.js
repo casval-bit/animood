@@ -28,11 +28,16 @@ export const BACK_FALLBACK_MS = 450;
  * `requestClose(true)` closes without asking `canClose` (the game's own
  * "Leave" button, once the player has already confirmed inside the game).
  *
- * Optional `{ escape: true }` : la touche Échap ferme aussi la fenêtre (seulement celle du dessus quand plusieurs sont empilées).
+ * Troisième paramètre (optionnel) : une adresse (chaîne) ou des options `{ escape, url }`.
+ * `url` : adresse affichée tant que la fenêtre est ouverte (ex. /anime/5114), pour que le lien
+ * de la barre d'adresse soit partageable. Le retour arrière remet l'adresse d'avant.
+ * `escape: true` : la touche Échap ferme aussi la fenêtre (seulement celle du dessus quand plusieurs sont empilées).
  * Désactivé par défaut : certains jeux se servent d'Échap pour autre chose.
  */
 export function useModalBack(onClose, canClose, options) {
-  const escape = !!options?.escape;
+  const opts = typeof options === "string" ? { url: options } : options;
+  const escape = !!opts?.escape;
+  const url = opts?.url || undefined;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const canCloseRef = useRef(canClose);
@@ -47,14 +52,15 @@ export function useModalBack(onClose, canClose, options) {
     idRef.current = id;
     closedRef.current = false;
     modalStack.push(id);
-    window.history.pushState({ animoodOverlay: true, id }, "");
+    const prevUrl = window.location.pathname + window.location.search;
+    window.history.pushState({ animoodOverlay: true, id }, "", url || undefined);
 
     const handlePopState = () => {
       // Only the top-most still-open modal reacts to a given back navigation.
       if (modalStack[modalStack.length - 1] !== id) return;
       // Retour lancé par requestClose() : la fermeture a déjà été acceptée (ou forcée), on ne redemande pas
       if (!backRequestedRef.current && canCloseRef.current && canCloseRef.current() === false) {
-        window.history.pushState({ animoodOverlay: true, id }, "");   // fermeture refusée : on garde le bouton « retour » armé
+        window.history.pushState({ animoodOverlay: true, id }, "", url || undefined);   // fermeture refusée : on garde le bouton « retour » armé
         backRequestedRef.current = false;
         return;
       }
@@ -71,6 +77,8 @@ export function useModalBack(onClose, canClose, options) {
       window.removeEventListener("popstate", handlePopState);
       const idx = modalStack.indexOf(id);
       if (idx !== -1) modalStack.splice(idx, 1);
+      // Fenêtre fermée sans retour arrière (suppression, changement d'onglet…) : on ne laisse pas son adresse affichée
+      if (url && window.history.state?.id === id) window.history.replaceState(window.history.state, "", prevUrl);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -21,6 +21,8 @@ import { isDesktopApp } from "../utils/streamingLinks.js";
 import { overlayProps, titleBarProps } from "../utils/desktopWindow.js";
 import { StreamingSettingsDesktop } from "../components/StreamingSettingsDesktop.jsx";
 import { settingsCategories, normalizeSettingsCategory } from "../constants/settingsLayout.js";
+import { GuestSignInCard } from "../components/GuestGate.jsx";
+import { useGuestT } from "../hooks/useGuestT.js";
 
 const LANG_OPTIONS = [
   { id: "fr", label: "Français", flag: "🇫🇷" },
@@ -96,18 +98,24 @@ export function SettingsView({ onClose, initialCategory = null }) {
   // closes this screen instead of navigating away from the page underneath.
   // Échap ferme aussi ; la fermeture se fait même si le navigateur ne renvoie pas l'événement « retour » (voir useModalBack)
   const requestClose = useModalBack(onClose, undefined, { escape: true });
-  const { me, saveMe, logout, myUsername, blockedUsers, unblockUser, notifPrefs, setNotifPref, setAllNotifPrefs } = useApp();
+  const { me, saveMe, logout, myUsername, blockedUsers, unblockUser, notifPrefs, setNotifPref, setAllNotifPrefs, guest } = useApp();
+  const gt = useGuestT();
   const { theme, setTheme, palette, setPalette } = useTheme();
   const { lang, setLang } = useLang();
-  const { playSound, soundEnabled, setSoundEnabled, volume, setVolume, pack, setPack, packs } = useSound();
+  const { playSound, playAlert, alertsEnabled, setAlertsEnabled, alertVolume, setAlertVolume, soundEnabled, setSoundEnabled, volume, setVolume, pack, setPack, packs } = useSound();
   const t = SETTINGS_I18N[lang] || SETTINGS_I18N.fr;
   const fileRef   = useRef(null);
   const avatarRef = useRef(null);
 
   const desktop = isDesktopApp();
-  const [category, setCategory] = useState(() => normalizeSettingsCategory(initialCategory, desktop));
-  // Mêmes onglets, même ordre partout (constants/settingsLayout.js) ; Sons et Streaming seulement sur le bureau
-  const CATEGORY_TABS = settingsCategories(desktop).map(c => ({ id: c.id, label: t[c.label] }));
+  const [category, setCategory] = useState(() => (guest ? "preferences" : normalizeSettingsCategory(initialCategory, desktop)));
+  // Invité : seulement l'apparence, la langue (et les sons sur l'appli de bureau), plus un encart de connexion.
+  // Sinon : mêmes onglets, même ordre partout (constants/settingsLayout.js) ; Sons et Streaming seulement sur le bureau
+  const CATEGORY_TABS = guest ? [
+    { id: "preferences", label: t.catPreferences },
+    ...(desktop ? [{ id: "sound", label: t.catSound }] : []),
+    { id: "guest",       label: gt.settingsAccount },
+  ] : settingsCategories(desktop).map(c => ({ id: c.id, label: t[c.label] }));
 
   const [usernameInput, setUsernameInput] = useState(me.name || "");
   const [usernameSaved, setUsernameSaved] = useState(false);
@@ -136,7 +144,7 @@ export function SettingsView({ onClose, initialCategory = null }) {
   const [unlockedFrames, setUnlockedFrames] = useState([]);
   const [allFrames, setAllFrames]           = useState([]);
   const [activeFrame,    setActiveFrame]    = useState(null);
-  const [framesLoading,  setFramesLoading]  = useState(true);
+  const [framesLoading,  setFramesLoading]  = useState(!guest); // invité : pas de cadres à charger
 
   // Banner
   const bannerRef = useRef(null);
@@ -156,6 +164,7 @@ export function SettingsView({ onClose, initialCategory = null }) {
   }, [framesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if(!myUsername) return; // invité : pas de cadres
     (async () => {
       try {
         const { FRAMES, getUnlockedFrames, getBestFrame } = await import("../frames/frames.js");
@@ -198,6 +207,7 @@ export function SettingsView({ onClose, initialCategory = null }) {
 
   // Load badges
   useEffect(() => {
+    if(!myUsername) return; // invité : pas de badges
     (async () => {
       try {
         const [followerRows, voteRows, gameEloRows] = await Promise.all([
@@ -407,6 +417,49 @@ export function SettingsView({ onClose, initialCategory = null }) {
             })}
           </div>
         </Section>
+
+        {/* Son des notifications et des messages (site et appli de bureau ; l'invité n'en reçoit pas) */}
+        {!guest && (
+        <Section title={t.alertSoundTitle}>
+          <button onClick={() => { const v = !alertsEnabled; setAlertsEnabled(v); if(v) setTimeout(() => playAlert("notify"), 80); }}
+            className="mb-2 flex w-full items-center justify-between rounded-xl border border-white/7 bg-white/4 px-4 py-3.5 text-left transition hover:bg-white/6">
+            <div>
+              <div className="text-xs font-bold text-slate-100">{alertsEnabled ? t.alertSoundOn : t.alertSoundOff}</div>
+              <div className="text-[10px] text-slate-500">{t.alertSoundDesc}</div>
+            </div>
+            <div className="relative h-6 w-11 shrink-0 rounded-full transition"
+              style={{ background: alertsEnabled ? GRADIENT_PRIMARY : "rgba(255,255,255,0.12)" }}>
+              <div className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all"
+                style={{ left: alertsEnabled ? "22px" : "2px" }} />
+            </div>
+          </button>
+          {alertsEnabled && (
+            <div className="mb-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <div className="text-[11px] font-bold text-slate-400">{t.alertSoundVolume}</div>
+                <div className="text-[11px] font-bold text-violet-300">{Math.round(alertVolume * 100)}%</div>
+              </div>
+              <input type="range" min="0.1" max="1" step="0.05" value={alertVolume}
+                onChange={e => setAlertVolume(Number(e.target.value))}
+                onPointerUp={() => playAlert("notify")} onKeyUp={() => playAlert("notify")}
+                aria-label={t.alertSoundVolume}
+                className="w-full accent-violet-500" />
+            </div>
+          )}
+          {alertsEnabled && (
+            <div className="flex gap-2">
+              <button onClick={() => playAlert("notify")}
+                className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-400 transition hover:bg-white/8">
+                🔔 {t.alertSoundTestNotif}
+              </button>
+              <button onClick={() => playAlert("message")}
+                className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-400 transition hover:bg-white/8">
+                ✉️ {t.alertSoundTestMsg}
+              </button>
+            </div>
+          )}
+        </Section>
+        )}
         </>}
 
         {/* ─── PROFIL ─── */}
@@ -829,6 +882,9 @@ export function SettingsView({ onClose, initialCategory = null }) {
           )}
         </Section>
         </>}
+
+        {/* ─── INVITÉ ─── */}
+        {category === "guest" && <GuestSignInCard text={gt.settingsGuestText} />}
 
         {/* ─── COMPTE ─── */}
         {category === "account" && <>
