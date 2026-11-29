@@ -86,10 +86,12 @@ export function SettingsView({ onClose, initialCategory = null }) {
   // Invité : seulement l'apparence, la langue (et les sons sur l'appli de bureau), plus un encart de connexion
   const CATEGORY_TABS = guest ? [
     { id: "preferences", label: t.catPreferences },
+    { id: "language",    label: t.catLanguage },
     ...(desktop ? [{ id: "sound", label: t.catSound }] : []),
     { id: "guest",       label: gt.settingsAccount },
   ] : desktop ? [
     { id: "preferences",   label: t.catPreferences },
+    { id: "language",      label: t.catLanguage },
     { id: "profile",       label: t.catProfile },
     { id: "sound",         label: t.catSound },
     { id: "notifications", label: t.catNotifications },
@@ -97,12 +99,13 @@ export function SettingsView({ onClose, initialCategory = null }) {
     { id: "data",          label: t.catData },
     { id: "account",       label: t.catAccount },
   ] : [
-    // Site web : liste d'origine, inchangée
+    // Site web
     { id: "preferences", label: t.catPreferences },
+    { id: "language",    label: t.catLanguage },
     { id: "profile",     label: t.catProfile },
+    { id: "notifications", label: t.catNotifications },
     { id: "data",        label: t.catData },
     { id: "account",     label: t.catAccount },
-    { id: "notifications", label: t.catNotifications },
   ];
 
   const [usernameInput, setUsernameInput] = useState(me.name || "");
@@ -381,7 +384,10 @@ export function SettingsView({ onClose, initialCategory = null }) {
             })}
           </div>
         </Section>
+        </>}
 
+        {/* ─── LANGUE ─── */}
+        {category === "language" && <>
         <Section title={t.language}>
           <div className="grid grid-cols-2 gap-3">
             {LANG_OPTIONS.map(opt => {
@@ -397,49 +403,6 @@ export function SettingsView({ onClose, initialCategory = null }) {
             })}
           </div>
         </Section>
-
-        {/* Son des notifications et des messages (site et appli de bureau ; l'invité n'en reçoit pas) */}
-        {!guest && (
-        <Section title={t.alertSoundTitle}>
-          <button onClick={() => { const v = !alertsEnabled; setAlertsEnabled(v); if(v) setTimeout(() => playAlert("notify"), 80); }}
-            className="mb-2 flex w-full items-center justify-between rounded-xl border border-white/7 bg-white/4 px-4 py-3.5 text-left transition hover:bg-white/6">
-            <div>
-              <div className="text-xs font-bold text-slate-100">{alertsEnabled ? t.alertSoundOn : t.alertSoundOff}</div>
-              <div className="text-[10px] text-slate-500">{t.alertSoundDesc}</div>
-            </div>
-            <div className="relative h-6 w-11 shrink-0 rounded-full transition"
-              style={{ background: alertsEnabled ? GRADIENT_PRIMARY : "rgba(255,255,255,0.12)" }}>
-              <div className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all"
-                style={{ left: alertsEnabled ? "22px" : "2px" }} />
-            </div>
-          </button>
-          {alertsEnabled && (
-            <div className="mb-3">
-              <div className="mb-1.5 flex items-center justify-between">
-                <div className="text-[11px] font-bold text-slate-400">{t.alertSoundVolume}</div>
-                <div className="text-[11px] font-bold text-violet-300">{Math.round(alertVolume * 100)}%</div>
-              </div>
-              <input type="range" min="0.1" max="1" step="0.05" value={alertVolume}
-                onChange={e => setAlertVolume(Number(e.target.value))}
-                onPointerUp={() => playAlert("notify")} onKeyUp={() => playAlert("notify")}
-                aria-label={t.alertSoundVolume}
-                className="w-full accent-violet-500" />
-            </div>
-          )}
-          {alertsEnabled && (
-            <div className="flex gap-2">
-              <button onClick={() => playAlert("notify")}
-                className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-400 transition hover:bg-white/8">
-                🔔 {t.alertSoundTestNotif}
-              </button>
-              <button onClick={() => playAlert("message")}
-                className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-400 transition hover:bg-white/8">
-                ✉️ {t.alertSoundTestMsg}
-              </button>
-            </div>
-          )}
-        </Section>
-        )}
         </>}
 
         {/* ─── PROFIL ─── */}
@@ -891,6 +854,48 @@ export function SettingsView({ onClose, initialCategory = null }) {
             </div>
           </button>
         </Section>
+        {/* Son des notifications et des messages : rangé ici, avec l'activité (l'invité n'a pas cet onglet) */}
+        {!guest && (
+        <Section title={t.alertSoundTitle}>
+          <button onClick={() => { const v = !alertsEnabled; setAlertsEnabled(v); if(v) setTimeout(() => playAlert("notify"), 80); }}
+            className="mb-2 flex w-full items-center justify-between rounded-xl border border-white/7 bg-white/4 px-4 py-3.5 text-left transition hover:bg-white/6">
+            <div>
+              <div className="text-xs font-bold text-slate-100">{alertsEnabled ? t.alertSoundOn : t.alertSoundOff}</div>
+              <div className="text-[10px] text-slate-500">{t.alertSoundDesc}</div>
+            </div>
+            <div className="relative h-6 w-11 shrink-0 rounded-full transition"
+              style={{ background: alertsEnabled ? GRADIENT_PRIMARY : "rgba(255,255,255,0.12)" }}>
+              <div className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all"
+                style={{ left: alertsEnabled ? "22px" : "2px" }} />
+            </div>
+          </button>
+          {alertsEnabled && (
+            <div className="mb-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <div className="text-[11px] font-bold text-slate-400">{t.alertSoundVolume}</div>
+                <div className="text-[11px] font-bold text-violet-300">{Math.round(alertVolume * 100)}%</div>
+              </div>
+              <input type="range" min="0.1" max="1" step="0.05" value={alertVolume}
+                onChange={e => setAlertVolume(Number(e.target.value))}
+                onPointerUp={() => playAlert("notify")} onKeyUp={() => playAlert("notify")}
+                aria-label={t.alertSoundVolume}
+                className="w-full accent-violet-500" />
+            </div>
+          )}
+          {alertsEnabled && (
+            <div className="flex gap-2">
+              <button onClick={() => playAlert("notify")}
+                className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-400 transition hover:bg-white/8">
+                🔔 {t.alertSoundTestNotif}
+              </button>
+              <button onClick={() => playAlert("message")}
+                className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-slate-400 transition hover:bg-white/8">
+                ✉️ {t.alertSoundTestMsg}
+              </button>
+            </div>
+          )}
+        </Section>
+        )}
         </>}
 
       </div>

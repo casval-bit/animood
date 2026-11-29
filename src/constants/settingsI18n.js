@@ -3,6 +3,7 @@ export const SETTINGS_I18N = {
     title: "Paramètres",
 
     catPreferences: "Préférences",
+    catLanguage: "Langue",
     catProfile: "Profil",
     catData: "Données",
     catAccount: "Compte",
@@ -120,7 +121,7 @@ export const SETTINGS_I18N = {
     soundPack: "Pack de sons",
     soundTestBtn: "Tester",
 
-    alertSoundTitle: "🔔 Son des notifications",
+    alertSoundTitle: "🔊 Son des notifications",
     alertSoundOn: "Son activé",
     alertSoundOff: "Son coupé",
     alertSoundDesc: "Un petit son à chaque nouvelle notification et à chaque nouveau message privé.",
@@ -133,6 +134,7 @@ export const SETTINGS_I18N = {
     title: "Settings",
 
     catPreferences: "Preferences",
+    catLanguage: "Language",
     catProfile: "Profile",
     catData: "Data",
     catAccount: "Account",
@@ -250,7 +252,7 @@ export const SETTINGS_I18N = {
     soundPack: "Sound pack",
     soundTestBtn: "Test",
 
-    alertSoundTitle: "🔔 Notification sound",
+    alertSoundTitle: "🔊 Notification sound",
     alertSoundOn: "Sound on",
     alertSoundOff: "Sound off",
     alertSoundDesc: "A short sound for every new notification and every new private message.",
