@@ -16,6 +16,7 @@ import { MOODBOARD_I18N } from "../constants/moodboardI18n.js";
 import { isDesktopApp } from "../utils/streamingLinks.js";
 import { isWebDesktop } from "../utils/installedApp.js";
 import { MoodStage } from "../components/MoodStage.jsx";
+import { ChristmasPick } from "../components/ChristmasPick.jsx";
 
 const MOOD_GENRES = {
   emotional: ["Drama", "Romance", "Slice of Life"],
@@ -490,6 +491,8 @@ export function MoodboardView({ onOpenDetail }) {
             <p className="mt-1.5 text-sm text-slate-600">{t.tagline}</p>
           </div>
 
+          <ChristmasPick lang={lang} onOpenDetail={onOpenDetail} />
+
           {/* ── DASHBOARD ── */}
           <div className="grid gap-8 lg:grid-cols-[420px_1fr] lg:items-start">
             {/* LEFT — controls */}
@@ -571,6 +574,8 @@ export function MoodboardView({ onOpenDetail }) {
           <p className="text-lg text-slate-400">{t.subtitle}</p>
           <p className="mt-1.5 text-sm text-slate-600">{t.tagline}</p>
         </div>
+
+        <ChristmasPick lang={lang} onOpenDetail={onOpenDetail} />
 
         {/* ── DASHBOARD ── */}
         <div className="grid gap-8 lg:grid-cols-[420px_1fr] lg:items-start">
