@@ -22,6 +22,7 @@ import { FORUM_I18N } from "../constants/forumI18n.js";
 import { isDesktopApp } from "../utils/streamingLinks.js";
 import { safeWebUrl } from "../utils/safeUrl.js";
 import { ForumExplorer } from "../components/ForumExplorer.jsx";
+import { EditorialArticles } from "../components/EditorialArticles.jsx";
 import { GuestSignInCard } from "../components/GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
 
@@ -718,6 +719,8 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
   const gt = useGuestT();
   // Invité : lecture seule, pas de nouveau sujet
   const newThread = guest ? null : () => setShowNewThread(true);
+  // « En discuter » depuis un article AniMood : nouveau sujet avec le titre pré-rempli
+  const discussArticle = guest ? null : (article) => setShowNewThread({ title: `${article.emoji} ${article.discuss[lang] || article.discuss.fr}` });
   const [followingList, setFollowingList] = useState([]);
   useEffect(() => {
     if(!myUsername) return;
@@ -928,6 +931,8 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
         <p className="text-sm text-slate-500">{t.subtitle}</p>
       </div>
 
+      <EditorialArticles className="mb-8" lang={lang} onOpenDetail={onOpenDetail} onDiscuss={discussArticle} />
+
       {loading && <Spinner label={t.loadingNews} />}
       {empty && <EmptyState emoji="💬" title={t.emptyTitle} subtitle={t.emptySubtitle} />}
 
@@ -989,6 +994,7 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
+          <EditorialArticles className="mb-6" lang={lang} onOpenDetail={onOpenDetail} onDiscuss={discussArticle} />
           <ForumTabs
             tab={tab} onChange={changeTab} t={t}
             badges={{ discussions: Object.values(unreadCounts).reduce((a, b) => a + b, 0) }}
@@ -1087,6 +1093,7 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
       {showNewThread && (
         <NewThreadModal
           username={myUsername}
+          initialTitle={showNewThread.title || ""}
           onClose={() => setShowNewThread(false)}
           onCreated={t => { setShowNewThread(false); setThreads(list => [t, ...list]); setExplorerKey(k => k + 1); }}
         />

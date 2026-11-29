@@ -49,11 +49,11 @@ export function TagPill({ id }) {
 }
 
 // ─── Create a new discussion — title + body + optional tags ───────────────────
-export function NewThreadModal({ username, onClose, onCreated, animeId, animeTitle, animeImage }) {
+export function NewThreadModal({ username, onClose, onCreated, animeId, animeTitle, animeImage, initialTitle = "" }) {
   const { lang } = useLang();
   const { playSound } = useSound();
   const t = FORUM_THREAD_I18N[lang] || FORUM_THREAD_I18N.fr;
-  const [title, setTitle]     = useState("");
+  const [title, setTitle]     = useState(initialTitle); // pré-rempli par « En discuter » d'un article
   const [body, setBody]       = useState("");
   const [tags, setTags]       = useState([]);
   const [imageUrl, setImageUrl] = useState(null);
