@@ -256,6 +256,28 @@ body {
   .login-wall-col, .login-rise, .login-poster-in, .login-fade-in { animation: none; }
 }
 
+/* ─── ANIMOOD 2026 (bloc de fin d'année et fenêtre festive) ──────────────────────────────────────────────
+   awards-rise : une colonne du podium apparaît (ou change d'animé) ; awards-pop : les points qui bougent ; awards-twinkle : étincelles décoratives. */
+@keyframes awards-rise {
+  from { opacity: 0; transform: translateY(18px) scale(.9); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes awards-pop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+@keyframes awards-twinkle {
+  0%, 100% { opacity: .25; transform: scale(.75); }
+  50%      { opacity: 1;   transform: scale(1.1); }
+}
+.awards-rise    { animation: awards-rise .6s cubic-bezier(.34,1.35,.64,1) both; }
+.awards-pop     { display: inline-block; animation: awards-pop .55s ease both; }
+.awards-twinkle { animation: awards-twinkle 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .awards-rise, .awards-pop, .awards-twinkle { animation: none; }
+}
+
 /* Thin, unobtrusive scrollbars everywhere — desktop-grid layout has a lot of scroll areas */
 * {
   scrollbar-width: thin;
@@ -278,8 +300,43 @@ html[data-app="desktop"] body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+/* Fenêtre sans cadre : l'en-tête (84 px) et la bande du haut déplacent la fenêtre (-webkit-app-region: drag), et Chromium garde ces zones actives
+   sous une fenêtre ouverte (l'empilement ne compte pas). Un bouton placé dans les 84 px du haut — « ← » des Paramètres, « Retour » des pages du
+   pied de page, croix d'une fiche haute — ne recevait donc jamais le clic : il servait à déplacer la fenêtre.
+   data-overlay : racine d'une fenêtre qui recouvre l'en-tête → plus de zone de déplacement sous elle.
+   data-titlebar : barre de titre d'une page plein écran → déplaçable, sauf ses boutons.
+   Marqueurs posés par src/utils/desktopWindow.js (vides sur le site et l'APK) ; la bande du haut (DesktopWindowControls) reste déplaçable. */
+html[data-app="desktop"] [data-overlay] { -webkit-app-region: no-drag; }
+html[data-app="desktop"] [data-titlebar] { -webkit-app-region: drag; }
+html[data-app="desktop"] [data-titlebar] :is(button, a, input, select, textarea, [role="button"]) { -webkit-app-region: no-drag; }
 @keyframes glow-breathe {
   0%, 100% { opacity: 0.7; transform: scale(1); }
   50%      { opacity: 1; transform: scale(1.015); }
 }
 .animate-glow-breathe { animation: glow-breathe 2.5s ease-in-out infinite; }
+
+/* Carte des affiches (components/QuickCardHost.jsx) : elle apparaît du côté de l'affiche, en un souffle. Partout : site, appli de bureau, APK. */
+@keyframes quick-pop {
+  from { opacity: 0; transform: translateX(var(--quick-dx, 0)) scale(.97); }
+  to   { opacity: 1; transform: none; }
+}
+.quick-card { --qc-star: 26px; --qc-cell: 30px; animation: quick-pop .14s ease-out both; transform-origin: top left; }
+.quick-card[data-side="right"] { --quick-dx: -8px; }
+.quick-card[data-side="left"]  { --quick-dx: 8px; transform-origin: top right; }
+@media (prefers-reduced-motion: reduce) {
+  .quick-card { animation: none; }
+}
+/* Au doigt : cases plus hautes (les dix étoiles se partagent la largeur de la carte, 31 px chacune sur 360 px), et l'affiche appuyée longuement ne démarre pas une sélection de texte */
+@media (pointer: coarse) {
+  .quick-card { --qc-star: 28px; --qc-cell: 42px; }
+}
+@media (hover: none) {
+  [data-quick-anime], [data-quick-anime] * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+
+/* Compatibilité (components/CompatibilityPanel.jsx) : la jauge se remplit à l'ouverture. */
+@keyframes compat-fill { from { stroke-dasharray: 0 400; } }
+.compat-gauge-arc { animation: compat-fill .9s cubic-bezier(.22, 1, .36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .compat-gauge-arc { animation: none; }
+}

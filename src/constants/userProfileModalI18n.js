@@ -25,8 +25,8 @@ export const USER_PROFILE_MODAL_I18N = {
     tabJournal: "Journal",
     tabLists: "Listes",
 
-    favorites: "❤️ Favoris",
-    highlightsTitle: "⭐ Highlights",
+    topFive: "⭐ Top 5",
+    favoritesTitle: "❤️ Favoris",
     emptyList: "Liste vide",
     moodRadar: "🎭 Profil émotionnel",
     scoreDistribution: "📊 Distribution des notes",
@@ -65,8 +65,8 @@ export const USER_PROFILE_MODAL_I18N = {
     tabJournal: "Journal",
     tabLists: "Lists",
 
-    favorites: "❤️ Favorites",
-    highlightsTitle: "⭐ Highlights",
+    topFive: "⭐ Top 5",
+    favoritesTitle: "❤️ Favorites",
     emptyList: "Empty list",
     moodRadar: "🎭 Emotional profile",
     scoreDistribution: "📊 Rating distribution",

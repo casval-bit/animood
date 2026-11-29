@@ -17,7 +17,7 @@ const KEY_ALERT_VOLUME = "animood_alert_volume";
 function loadPref(key, fallback) {
   try { const v = localStorage.getItem(key); return v !== null ? JSON.parse(v) : fallback; } catch { return fallback; }
 }
-function savePref(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
+function savePref(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ } }
 
 // ── Packs disponibles ─────────────────────────────────────────────────────────
 export const SOUND_PACKS = [

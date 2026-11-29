@@ -29,6 +29,7 @@ import { GuestSignInCard } from "./GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
 import { ShareButton } from "./ShareButton.jsx";
 import { linkPath } from "../utils/shareLinks.js";
+import { withHighlightToggled } from "../utils/quickActions.js";
 
 const FALLBACK = "https://placehold.co/700x300/1a1a2e/818cf8?text=?";
 
@@ -49,7 +50,7 @@ function AnimeDiscussions({ malId, onOpenThread, onNewThread, refreshKey }) {
         `forum_threads?anime_id=eq.${malId}&order=created_at.desc&limit=20`
       ).catch(()=>[]);
       setThreads(rows || []);
-    } catch {}
+    } catch { /* ignore */ }
     setLoading(false);
   }, [malId]);
 
@@ -228,7 +229,7 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
           const following = await follows.getFollowing(myUsername).catch(()=>[]);
           const friendVotes = votes.filter(v => following.includes(v.username) && v.username !== myUsername);
           setFriendScores(friendVotes);
-        } catch {}
+        } catch { /* ignore */ }
 
       } catch(e) { setError(e.message); setLoading(false); }
     })();
@@ -275,7 +276,7 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
       setAllUserScores(updatedVotes);
       const scores = updatedVotes.map(v => parseFloat(v.score));
       setAnimoodScore(calcAnimoodScore(malScore, scoredBy, scores));
-    } catch {}
+    } catch { /* ignore */ }
 
     saveMe({
       ...me,
@@ -292,15 +293,11 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
     saveMe({ ...me, watched: isWatched ? me.watched.filter(id => id !== malId) : [...me.watched, malId] });
   };
 
-  const favorites = me.favorites || [null,null,null,null,null];
-  const isFavorite = favorites.includes(malId);
+  // Le cœur ajoute l'animé à la liste « Favoris » du profil (`highlights`, sans limite). Le top 5 de la page du profil (`favorites`) est à part : le cœur n'y touche pas.
+  const isFavorite = (me.highlights || []).includes(malId);
   const toggleFavorite = () => {
     playSound("click");
-    const favs = [...favorites];
-    const idx = favs.indexOf(malId);
-    if(idx !== -1) { favs[idx] = null; }
-    else { const emptyIdx = favs.indexOf(null); if(emptyIdx === -1) return; favs[emptyIdx] = malId; }
-    saveMe({ ...me, favorites: favs });
+    saveMe(withHighlightToggled(me, malId));
   };
 
   const isOnWatchlist = (me.statuses||{})[malId] === "watchlist";

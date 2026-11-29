@@ -1,3 +1,4 @@
+/* global process */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -15,6 +16,8 @@ const imageProxyDev = () => ({
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), imageProxyDev()],
+  // Version de l'appli dans les rapports d'erreurs : les 7 premiers caractères du commit publié (Vercel, GitHub Actions), sinon « dev »
+  define: { __APP_COMMIT__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "dev").slice(0, 7)) },
   // When building for Electron, assets must use relative paths (file://)
   base: mode === "electron" ? "./" : "/",
   build: {

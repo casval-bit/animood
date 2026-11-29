@@ -1,11 +1,11 @@
 export const FAVORITE_SEARCH_I18N = {
   fr: {
-    heading: "Ajouter un favori",
+    heading: "Choisir un animé",
     searchPlaceholder: "Rechercher un animé…",
   },
 
   en: {
-    heading: "Add a favorite",
+    heading: "Pick an anime",
     searchPlaceholder: "Search for an anime…",
   },
 };

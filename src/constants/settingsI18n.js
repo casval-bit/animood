@@ -2,14 +2,17 @@ export const SETTINGS_I18N = {
   fr: {
     title: "Paramètres",
 
+    closeLabel: "Fermer les paramètres",
+    backLabel: "Retour",
+
     catPreferences: "Préférences",
-    catLanguage: "Langue",
     catProfile: "Profil",
-    catData: "Données",
-    catAccount: "Compte",
+    catPrivacy: "Confidentialité",
     catNotifications: "Notifications",
     catSound: "Sons",
     catStreaming: "Streaming",
+    catData: "Données",
+    catAccount: "Compte",
 
     appearance: "🎨 Apparence",
     themeDark: "Sombre",
@@ -19,7 +22,7 @@ export const SETTINGS_I18N = {
 
     palette: "🌈 Couleurs",
     paletteHint: "Change les couleurs de toute l'appli (en plus du thème sombre / clair).",
-    paletteNames: { default: "Bleu / violet", sunset: "Jaune / orange", coral: "Rouge / saumon", garden: "Vert / rose", ocean: "Cyan / turquoise", sakura: "Rose / magenta", forest: "Émeraude / vert", graphite: "Gris / argent" },
+    paletteNames: { default: "Bleu / violet", sunset: "Jaune / orange", coral: "Rouge / saumon", garden: "Vert / rose", ocean: "Cyan / turquoise", sakura: "Rose / magenta", forest: "Émeraude / vert", graphite: "Gris / argent", royal: "Or / violet", cobalt: "Bleu / orange", orchid: "Violet / turquoise", mocha: "Marron / caramel" },
     paletteDefaultHint: "Par défaut",
 
     language: "🌐 Langue",
@@ -93,6 +96,7 @@ export const SETTINGS_I18N = {
     importXmlSuccess: (s) => `✅ ${s.watched} animés · ${s.rated} notes`,
 
     logoutTitle: "🚪 Déconnexion",
+    loggedInAs: (name) => `Connecté en tant que @${name}`,
     logoutBtn: "Se déconnecter",
 
     blockedUsers: "🚫 Utilisateurs bloqués",
@@ -104,12 +108,17 @@ export const SETTINGS_I18N = {
     deleteAccountBtn: "Supprimer mon compte",
     deleteAccountNotReady: "Fonctionnalité bientôt disponible.",
 
-    notificationsTitle: "🔔 Activité",
-    notificationsDesc: "Commentaires, réponses et mentions te concernant, affichés dans la cloche en haut de l'écran.",
-    notificationsEnabledLabel: "Notifications activées",
-    notificationsEnabledDesc: "Tu reçois les alertes en temps réel.",
-    notificationsDisabledLabel: "Notifications désactivées",
-    notificationsDisabledDesc: "Plus aucune alerte ne s'affichera.",
+    notificationsTitle: "🔔 Cloche de notifications",
+    notificationsDesc: "Choisis ce qui s'affiche dans la cloche en haut de l'écran. Les messages privés gardent leur propre pastille, dans la messagerie.",
+    notifCommentsLabel: "Commentaires et réponses",
+    notifCommentsDesc: "Sur tes publications et sur les discussions où tu es déjà intervenu.",
+    notifMentionsLabel: "Mentions",
+    notifMentionsDesc: "Quand quelqu'un écrit ton @pseudo.",
+    notifInvitesLabel: "Invitations aux jeux",
+    notifInvitesDesc: "Quand un ami t'invite à une partie (LinkUp, Timeline, Cluescale, Imposteur) : coupée, tu ne vois plus ses invitations.",
+    notifAllOn: "Tout activer",
+    notifAllOff: "Tout couper",
+    notifSaved: "Réglages gardés sur cet appareil.",
 
     soundTitle: "🔊 Effets sonores",
     soundDesc: "Sons à l'opération GX — changements d'onglet, clics, confirmations.",
@@ -121,7 +130,7 @@ export const SETTINGS_I18N = {
     soundPack: "Pack de sons",
     soundTestBtn: "Tester",
 
-    alertSoundTitle: "🔊 Son des notifications",
+    alertSoundTitle: "🔔 Son des notifications",
     alertSoundOn: "Son activé",
     alertSoundOff: "Son coupé",
     alertSoundDesc: "Un petit son à chaque nouvelle notification et à chaque nouveau message privé.",
@@ -133,14 +142,17 @@ export const SETTINGS_I18N = {
   en: {
     title: "Settings",
 
+    closeLabel: "Close settings",
+    backLabel: "Back",
+
     catPreferences: "Preferences",
-    catLanguage: "Language",
     catProfile: "Profile",
-    catData: "Data",
-    catAccount: "Account",
+    catPrivacy: "Privacy",
     catNotifications: "Notifications",
     catSound: "Sound",
     catStreaming: "Streaming",
+    catData: "Data",
+    catAccount: "Account",
 
     appearance: "🎨 Appearance",
     themeDark: "Dark",
@@ -150,7 +162,7 @@ export const SETTINGS_I18N = {
 
     palette: "🌈 Colors",
     paletteHint: "Changes the colors of the whole app (on top of the dark / light theme).",
-    paletteNames: { default: "Blue / violet", sunset: "Yellow / orange", coral: "Red / salmon", garden: "Green / pink", ocean: "Cyan / turquoise", sakura: "Pink / magenta", forest: "Emerald / green", graphite: "Gray / silver" },
+    paletteNames: { default: "Blue / violet", sunset: "Yellow / orange", coral: "Red / salmon", garden: "Green / pink", ocean: "Cyan / turquoise", sakura: "Pink / magenta", forest: "Emerald / green", graphite: "Gray / silver", royal: "Gold / violet", cobalt: "Blue / orange", orchid: "Violet / turquoise", mocha: "Brown / caramel" },
     paletteDefaultHint: "Default",
 
     language: "🌐 Language",
@@ -224,6 +236,7 @@ export const SETTINGS_I18N = {
     importXmlSuccess: (s) => `✅ ${s.watched} anime · ${s.rated} ratings`,
 
     logoutTitle: "🚪 Log out",
+    loggedInAs: (name) => `Signed in as @${name}`,
     logoutBtn: "Log out",
 
     blockedUsers: "🚫 Blocked users",
@@ -235,12 +248,17 @@ export const SETTINGS_I18N = {
     deleteAccountBtn: "Delete my account",
     deleteAccountNotReady: "Feature coming soon.",
 
-    notificationsTitle: "🔔 Activity",
-    notificationsDesc: "Comments, replies and mentions concerning you, shown in the bell at the top of the screen.",
-    notificationsEnabledLabel: "Notifications enabled",
-    notificationsEnabledDesc: "You'll receive alerts in real time.",
-    notificationsDisabledLabel: "Notifications disabled",
-    notificationsDisabledDesc: "No more alerts will be shown.",
+    notificationsTitle: "🔔 Notification bell",
+    notificationsDesc: "Choose what shows up in the bell at the top of the screen. Private messages keep their own badge, in the messaging tab.",
+    notifCommentsLabel: "Comments and replies",
+    notifCommentsDesc: "On your posts and on the discussions you already took part in.",
+    notifMentionsLabel: "Mentions",
+    notifMentionsDesc: "When someone writes your @username.",
+    notifInvitesLabel: "Game invitations",
+    notifInvitesDesc: "When a friend invites you to a game (LinkUp, Timeline, Cluescale, Undercover): turned off, you no longer see their invitations.",
+    notifAllOn: "Turn all on",
+    notifAllOff: "Turn all off",
+    notifSaved: "Settings are kept on this device.",
 
     soundTitle: "🔊 Sound Effects",
     soundDesc: "Opera GX-style sounds — tab changes, clicks, confirmations.",
@@ -252,7 +270,7 @@ export const SETTINGS_I18N = {
     soundPack: "Sound pack",
     soundTestBtn: "Test",
 
-    alertSoundTitle: "🔊 Notification sound",
+    alertSoundTitle: "🔔 Notification sound",
     alertSoundOn: "Sound on",
     alertSoundOff: "Sound off",
     alertSoundDesc: "A short sound for every new notification and every new private message.",

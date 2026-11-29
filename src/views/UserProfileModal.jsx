@@ -17,11 +17,14 @@ import { Modal } from "../components/Modal.jsx";
 import { ChatModal } from "../components/ChatModal.jsx";
 import { FollowListModal } from "../components/FollowListModal.jsx";
 import { TabBar } from "../components/ui.jsx";
+import { CompatibilityPanel } from "../components/CompatibilityPanel.jsx";
 import { canViewProfile } from "../utils/profilePrivacy.js";
 import { GRADIENT_PRIMARY, GRADIENT_TEXT } from "../constants/theme.js";
 import { USER_PROFILE_MODAL_I18N } from "../constants/userProfileModalI18n.js";
 import { COMMON_I18N } from "../constants/commonI18n.js";
+import { COMPAT_I18N } from "../constants/compatI18n.js";
 import { linkPath } from "../utils/shareLinks.js";
+import { ShareButton } from "../components/ShareButton.jsx";
 
 const getTabs = (t) => [
   {id:"profile", label:t.tabProfile},
@@ -29,26 +32,18 @@ const getTabs = (t) => [
   {id:"lists",   label:t.tabLists},
 ];
 
-function timeAgo(ts, lang = "fr") {
-  const t = USER_PROFILE_MODAL_I18N[lang] || USER_PROFILE_MODAL_I18N.fr;
-  const diff = (Date.now() - new Date(ts)) / 1000;
-  if(diff < 60) return t.timeJustNow;
-  if(diff < 3600) return `${Math.floor(diff/60)}min`;
-  if(diff < 86400) return `${Math.floor(diff/3600)}h`;
-  if(diff < 604800) return `${Math.floor(diff/86400)}${t.timeDayUnit}`;
-  return new Date(ts).toLocaleDateString(lang === "en" ? "en-US" : "fr-FR", {day:"numeric",month:"short"});
-}
-
 export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }) {
   const { myUsername, blockedUsers, blockUser, unblockUser } = useApp();
   const { lang } = useLang();
   const t = USER_PROFILE_MODAL_I18N[lang] || USER_PROFILE_MODAL_I18N.fr;
   const tc = COMMON_I18N[lang] || COMMON_I18N.fr;
+  const tcompat = COMPAT_I18N[lang] || COMPAT_I18N.fr;
   const TABS = getTabs(t);
   const isOwnProfile = myUsername === username.toLowerCase();
   const isBlocked = blockedUsers?.has(username);
   const [blockLoading, setBlockLoading] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showCompat, setShowCompat] = useState(false);
 
   const [profile, setProfile]         = useState(null);
   const [tab, setTab]                 = useState("profile");
@@ -126,7 +121,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                 const hasData = MOOD_KEYS.some(k=>(row[k]||0)>0);
                 if(hasData) { MOOD_KEYS.forEach(k=>{totals[k]+=(row[k]||0);}); cnt++; }
               });
-            } catch {}
+            } catch { /* ignore */ }
           }
           if(cnt>0) {
             const avg={}; MOOD_KEYS.forEach(k=>{avg[k]=Math.round(totals[k]/cnt);});
@@ -149,7 +144,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
   useEffect(() => {
     if(!profile) return;
     const favIds = (profile.favorites||[]).filter(Boolean);
-    const highlightIds = (profile.highlights||[]).slice(0,5);
+    const highlightIds = (profile.highlights||[]).slice(0,10);
     const journalIds = [...(profile.watched||[])].slice(-20).reverse();
     const pinnedListId = profile.pinnedList||profile.pinned_list||null;
     const pinnedList = (profile.customLists||profile.custom_lists||[]).find(l=>l.id===pinnedListId);
@@ -157,7 +152,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
     const ids = [...new Set([...favIds, ...highlightIds, ...pinnedIds, ...journalIds])];
     ids.forEach(async id => {
       if(animeCache[id]) return;
-      try { const r = await jikan.getAnime(id); setAnimeCache(p=>({...p,[id]:r.data})); } catch {}
+      try { const r = await jikan.getAnime(id); setAnimeCache(p=>({...p,[id]:r.data})); } catch { /* ignore */ }
     });
   }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -212,8 +207,8 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
             </div>
           )}
 
-          {/* Header */}
-          <div className="mb-5 flex items-start gap-4">
+          {/* Header (téléphone : les boutons passent sous le nom, sinon le nom est écrasé — surtout sur une page d'arrivée de lien partagé) */}
+          <div className="mb-5 flex flex-wrap items-start gap-4 sm:flex-nowrap">
             <FrameSVG frame={profile.activeFrame ? FRAMES[profile.activeFrame] : null} size={72}>
               <div className="flex h-18 w-18 items-center justify-center overflow-hidden rounded-full text-3xl"
                 style={{background:GRADIENT_PRIMARY, width:72, height:72}}>
@@ -233,7 +228,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
               </div>
               <div className="text-xs text-slate-500 mb-1">@{username}</div>
               {profile.bio && <div className="text-xs italic text-slate-400 mb-2">{profile.bio}</div>}
-              <div className="flex items-center gap-4 text-[11px]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
                 <button onClick={()=>canView && setFollowListMode("followers")} disabled={!canView}
                   className={`transition ${canView ? "hover:opacity-75" : "cursor-default"}`}>
                   <span className="font-black text-slate-100">{followerCount}</span> <span className="text-slate-500">{t.followers}</span>
@@ -242,12 +237,13 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                   className={`transition ${canView ? "hover:opacity-75" : "cursor-default"}`}>
                   <span className="font-black text-slate-100">{followingCount}</span> <span className="text-slate-500">{t.following}</span>
                 </button>
+                <ShareButton path={linkPath.user(username)} title={profile.name||username} style={{ fontSize: 11, whiteSpace: "nowrap" }} />
               </div>
             </div>
             {!isOwnProfile && (
-              <div className="flex shrink-0 items-start gap-1.5">
+              <div className="flex w-full shrink-0 items-start gap-1.5 sm:w-auto">
                 {!isBlocked && (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-1 flex-wrap gap-2 sm:flex-none sm:flex-col">
                     <button onClick={handleFollow} disabled={followLoading}
                       className="rounded-full px-4 py-2 text-[13px] font-bold transition"
                       style={{border:isFollowing?"1px solid rgba(var(--fg-rgb),0.15)":"none",
@@ -260,6 +256,15 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                       className="rounded-full border border-white/15 px-4 py-2 text-[13px] font-bold text-slate-300 transition hover:bg-white/5">
                       {t.messageBtn}
                     </button>
+                    {canView && (
+                      <button type="button" onClick={()=>setShowCompat(p=>!p)} aria-pressed={showCompat} data-compat-toggle=""
+                        className="rounded-full border px-4 py-2 text-[13px] font-bold transition hover:bg-white/5"
+                        style={{borderColor:showCompat?"rgba(var(--ac-8b5cf6),0.6)":"rgba(var(--fg-rgb),0.15)",
+                          color:showCompat?"rgb(var(--ac-a78bfa))":"var(--text-2)",
+                          background:showCompat?"rgba(var(--ac-8b5cf6),0.12)":"transparent"}}>
+                        🤝 {tcompat.button}
+                      </button>
+                    )}
                   </div>
                 )}
                 <div className="relative">
@@ -288,6 +293,9 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
             <EmptyState emoji="🔒" title={t.privateProfileTitle} subtitle={t.privateProfileDesc} />
           ) : (
           <>
+          {!isOwnProfile && showCompat && (
+            <CompatibilityPanel profile={profile} username={username} onOpenDetail={onOpenDetail} onClose={()=>setShowCompat(false)} />
+          )}
           {/* Stats row */}
           <div className="mb-5 grid grid-cols-4 gap-2">
             {[
@@ -335,10 +343,10 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
           {/* ── PROFIL TAB ── */}
           {tab === "profile" && (
             <div className="flex flex-col gap-6">
-              {/* Favoris */}
+              {/* Top 5 */}
               {(profile.favorites||[]).some(Boolean) && (
                 <div>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.favorites}</div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topFive}</div>
                   <div className="grid grid-cols-5 gap-2">
                     {(profile.favorites||[null,null,null,null,null]).slice(0,5).map((favId,i)=>(
                       <AnimePoster key={i} anime={favId?getAnime(favId):null} empty={!favId} loading={!!favId} onClick={onOpenDetail}/>
@@ -347,12 +355,12 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                 </div>
               )}
 
-              {/* Highlights */}
+              {/* Favoris (liste du cœur) */}
               {highlights.length > 0 && (
                 <div>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.highlightsTitle}</div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.favoritesTitle}</div>
                   <div className="grid grid-cols-5 gap-2">
-                    {highlights.slice(0,5).map(id=>(
+                    {highlights.slice(0,10).map(id=>(
                       <AnimePoster key={id} anime={getAnime(id)} loading onClick={onOpenDetail}/>
                     ))}
                   </div>

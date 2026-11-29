@@ -71,7 +71,7 @@ function rank(a, qn, tokens) {
   if (!names.length) return -1;
   let best = 0;
   for (const n of names) {
-    let s = 0;
+    let s;
     if (n === qn) s = 100;
     else if (n.startsWith(qn)) s = 84;
     else if (n.includes(qn)) s = 70;

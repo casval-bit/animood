@@ -6,9 +6,9 @@ const PTS_CACHE_KEY       = "animood_mood_pts_v4"; // bump cache key to force re
 const COMMUNITY_CACHE_KEY = "animood_community_votes";
 
 function loadPtsCache()        { try { return JSON.parse(localStorage.getItem(PTS_CACHE_KEY)||"{}"); } catch { return {}; } }
-function savePtsCache(s)       { try { localStorage.setItem(PTS_CACHE_KEY, JSON.stringify(s)); } catch {} }
+function savePtsCache(s)       { try { localStorage.setItem(PTS_CACHE_KEY, JSON.stringify(s)); } catch { /* ignore */ } }
 function loadCommunityCache()  { try { return JSON.parse(localStorage.getItem(COMMUNITY_CACHE_KEY)||"{}"); } catch { return {}; } }
-function saveCommunityCache(s) { try { localStorage.setItem(COMMUNITY_CACHE_KEY, JSON.stringify(s)); } catch {} }
+function saveCommunityCache(s) { try { localStorage.setItem(COMMUNITY_CACHE_KEY, JSON.stringify(s)); } catch { /* ignore */ } }
 
 export let ptsStore       = loadPtsCache();
 export let communityStore = loadCommunityCache();
@@ -76,12 +76,12 @@ export async function addUserVote(username, mal_id, newMoods) {
   try {
     const rows = await sb.query(`user_votes?username=eq.${encodeURIComponent(username)}&mal_id=eq.${mal_id}&select=pts_added&limit=1`);
     if(rows?.[0]?.pts_added) prevPts = rows[0].pts_added;
-  } catch {}
+  } catch { /* ignore */ }
   let commBase = {};
   try {
     const row = await sb.getCommunityVotes(mal_id);
     if(row) MOOD_KEYS.forEach(k => { commBase[k] = row[k]||0; });
-  } catch {}
+  } catch { /* ignore */ }
   Object.entries(prevPts).forEach(([k,v]) => { commBase[k] = Math.max(0, (commBase[k]||0) - v); });
   const pointsPerMood = newMoods.length === 1 ? 4 : newMoods.length === 2 ? 2 : 1;
   const addedPts = {};
@@ -109,7 +109,7 @@ export async function getPtsForAnime(anime) {
         ptsStore[id] = pts;
         savePtsCache(ptsStore);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }
   try {
     const row = await sb.getCommunityVotes(id);

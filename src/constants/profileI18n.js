@@ -16,25 +16,8 @@ export const PROFILE_I18N = {
     topGenresTitle: "🎨 Genres préférés",
     topGenresLoading: "Calcul en cours…",
 
-    // StatBars (genres/studios/VAs sort buttons)
-    sortCount: "Quantité",
-    sortAvgRating: "Note moy.",
-
-    // YearCurve tooltip
-    yearTooltip: (year, avg, count) => `${year} — ★${avg} (${count} animés)`,
-
-    // StatsTab
-    statAnimeWatchedTV: "Animés vus (TV)",
-    statEpisodesWatched: "Épisodes vus",
-    statAnimeRated: "Animés notés",
-    statAvgRating: "Note moyenne",
+    // Distribution des notes (onglet Profil)
     ratingDistribution: "📊 Distribution des notes",
-    avgRatingByYear: "📅 Note moyenne par année",
-    dominantMoods: "🎭 Moods dominants",
-    moodSortCount: "Nb #1",
-    moodSortAvg: "Score moy.",
-    moodStatCount: (count, avg) => `${count} animés${avg ? ` · ★${avg}` : ""}`,
-    moodStatAvg: (avg, count) => `★${avg||"—"} · ${count} animés`,
 
     // Header
     bioPlaceholder: "Ton style d'anime…",
@@ -44,7 +27,8 @@ export const PROFILE_I18N = {
     followingLabel: (n) => `abonnement${n!==1?"s":""}`,
 
     // Profile tab
-    favoritesTitle: "❤️ Favoris",
+    topFiveTitle: "⭐ Top 5",
+    favoritesListTitle: "Favoris",
     editDone: "Terminé",
     editBtn: "Modifier",
     dragHint: "Glisse pour réordonner · ✕ pour retirer",
@@ -65,8 +49,8 @@ export const PROFILE_I18N = {
 
     // Lists tab
     animeCount: (n) => `${n} animé${n!==1?"s":""}`,
-    highlightsSuffix: "Les 5 premiers dans tes favoris",
-    highlightsSuffixModal: "Les 5 premiers dans tes favoris du profil",
+    highlightsSuffix: "Tes coups de cœur ❤️",
+    highlightsSuffixModal: "Ajoutés avec le ❤️ d'un animé",
     pinnedBadge: "Épinglée",
     pinBtnActive: "📌 Épinglée",
     pinBtnInactive: "📌 Épingler",
@@ -78,8 +62,8 @@ export const PROFILE_I18N = {
     searchPlaceholder: "Rechercher…",
     addAnimeTitle: "Ajouter un animé",
 
-    // Highlights modal
-    highlightsEmptyTitle: "Aucun highlight",
+    // Favorites list modal
+    highlightsEmptyTitle: "Aucun favori",
     highlightsEmptySubtitle: "Ajoute des animés via ❤️ sur leurs fiches",
 
     // Watchlist modal
@@ -156,25 +140,8 @@ export const PROFILE_I18N = {
     topGenresTitle: "🎨 Favorite genres",
     topGenresLoading: "Calculating…",
 
-    // StatBars (genres/studios/VAs sort buttons)
-    sortCount: "Count",
-    sortAvgRating: "Avg. rating",
-
-    // YearCurve tooltip
-    yearTooltip: (year, avg, count) => `${year} — ★${avg} (${count} anime)`,
-
-    // StatsTab
-    statAnimeWatchedTV: "Anime watched (TV)",
-    statEpisodesWatched: "Episodes watched",
-    statAnimeRated: "Anime rated",
-    statAvgRating: "Average rating",
+    // Distribution des notes (onglet Profil)
     ratingDistribution: "📊 Rating distribution",
-    avgRatingByYear: "📅 Average rating by year",
-    dominantMoods: "🎭 Dominant moods",
-    moodSortCount: "# Top",
-    moodSortAvg: "Avg. score",
-    moodStatCount: (count, avg) => `${count} anime${avg ? ` · ★${avg}` : ""}`,
-    moodStatAvg: (avg, count) => `★${avg||"—"} · ${count} anime`,
 
     // Header
     bioPlaceholder: "Your anime style…",
@@ -184,7 +151,8 @@ export const PROFILE_I18N = {
     followingLabel: () => "following",
 
     // Profile tab
-    favoritesTitle: "❤️ Favorites",
+    topFiveTitle: "⭐ Top 5",
+    favoritesListTitle: "Favorites",
     editDone: "Done",
     editBtn: "Edit",
     dragHint: "Drag to reorder · ✕ to remove",
@@ -205,8 +173,8 @@ export const PROFILE_I18N = {
 
     // Lists tab
     animeCount: (n) => `${n} anime`,
-    highlightsSuffix: "First 5 shown in your favorites",
-    highlightsSuffixModal: "First 5 shown in your profile favorites",
+    highlightsSuffix: "Your ❤️ picks",
+    highlightsSuffixModal: "Added with the ❤️ on an anime",
     pinnedBadge: "Pinned",
     pinBtnActive: "📌 Pinned",
     pinBtnInactive: "📌 Pin",
@@ -218,8 +186,8 @@ export const PROFILE_I18N = {
     searchPlaceholder: "Search…",
     addAnimeTitle: "Add an anime",
 
-    // Highlights modal
-    highlightsEmptyTitle: "No highlights",
+    // Favorites list modal
+    highlightsEmptyTitle: "No favorites yet",
     highlightsEmptySubtitle: "Add anime via ❤️ on their pages",
 
     // Watchlist modal

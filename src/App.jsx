@@ -6,6 +6,7 @@ import { SoundProvider, useSound } from "./context/SoundContext.jsx";
 import { useApp } from "./context/useApp.js";
 import { useLang } from "./context/useLang.js";
 import { isDesktopApp } from "./utils/streamingLinks.js";
+import { overlayProps, titleBarProps } from "./utils/desktopWindow.js";
 import { isInstalledApp } from "./utils/installedApp.js";
 import { isInstallerPage, canPromptInstall, wasInstalled, onInstallChange, promptInstall } from "./utils/installPrompt.js";
 import { Header } from "./components/Header.jsx";
@@ -14,6 +15,7 @@ import { Spinner } from "./components/Spinner.jsx";
 import { LoginView } from "./views/LoginView.jsx";
 import { MoodboardView } from "./views/MoodboardView.jsx";
 import { DesktopUpdateBanner } from "./components/DesktopUpdateBanner.jsx";
+import { YearEndBanner } from "./components/YearEndBanner.jsx";
 import { AppleLogo, AndroidLogo, LinuxLogo, WindowsLogo, PlatformBadge } from "./components/PlatformLogos.jsx";
 import { GuestLockedView } from "./components/GuestGate.jsx";
 import { GUEST_TABS } from "./constants/guestI18n.js";
@@ -21,7 +23,9 @@ import { GuestSignInCard } from "./components/GuestGate.jsx";
 import { useGuestT } from "./hooks/useGuestT.js";
 import { Modal } from "./components/Modal.jsx";
 import { sb } from "./api/supabase.js";
-import { parseRoute, linkPath } from "./utils/shareLinks.js";
+import { parseRoute, linkPath, SITE_TITLE } from "./utils/shareLinks.js";
+import { startLanding, endLanding } from "./utils/landing.js";
+import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 
 // ── Découpage par page ───────────────────────────────────────────────────────────────────────────────────
 // Chaque vue lourde est un fichier JS à part, chargé au moment où on en a besoin (le visiteur non connecté ne télécharge
@@ -53,17 +57,19 @@ const UserProfileModal = lazyNamed(() => import("./views/UserProfileModal.jsx"),
 const ThreadModal      = lazyNamed(() => import("./components/ForumThreadModal.jsx"), "ThreadModal");
 const PostLinkModal    = lazyNamed(() => import("./views/FeedView.jsx"), "PostLinkModal");
 const SettingsView     = lazyNamed(() => import("./views/SettingsView.jsx"), "SettingsView");
+const AwardsHub        = lazyNamed(() => import("./components/awards/AwardsHub.jsx"), "AwardsHub");   // espace AniMood 2026 (tierlist, grille, top 3)
+const QuickCardHost    = lazyNamed(() => import("./components/QuickCardHost.jsx"), "QuickCardHost");  // carte de survol (souris) / d'appui long (doigt) des affiches
 
 // ── Static Pages ──────────────────────────────────────────────────────────────
 function PageWrapper({ title, onClose, children }) {
   return (
-    <div style={{
+    <div {...overlayProps()} style={{
       position:"fixed",inset:0,zIndex:400,
       background:"var(--page-bg, #0f0a1e)",   // opaque : l'écran du dessous ne doit pas transparaître
       overflowY:"auto",
     }}>
       {/* Back arrow */}
-      <div style={{
+      <div {...titleBarProps()} style={{
         position:"sticky",top:0,
         background:"var(--page-bar, rgba(var(--ac-0a0714),0.9))",backdropFilter:"blur(12px)",
         borderBottom:"1px solid rgba(var(--fg-rgb),0.06)",
@@ -405,7 +411,6 @@ function Section({ title, children }) {
 
 
 function CategoriesPage({ onClose }) {
-  const { lang } = useLang();
   return (
     <PageWrapper title="Catégories & Moods" onClose={onClose}>
       <p style={{fontSize:12,color:"var(--text-4)",marginBottom:20,lineHeight:1.7}}>
@@ -838,6 +843,7 @@ function Shell() {
     || (isDesktopApp() && !guest ? "profile" : "moodboard"));
   const [showSettings, setShowSettings] = useState(false);
   const [settingsCat, setSettingsCat] = useState(null); // catégorie à ouvrir directement (ex. "profile")
+  const [showAwards, setShowAwards] = useState(false);     // espace AniMood 2026 (bloc de fin d'année, Jeux)
   const [detailAnime, setDetailAnime]   = useState(null);
   const [openUser, setOpenUser]         = useState(null);
   const [pendingJoinGame, setPendingJoinGame] = useState(null);
@@ -879,14 +885,28 @@ function Shell() {
     if(!linkRoute || !appReady || linkOpened.current) return;
     linkOpened.current = true;
     window.history.replaceState(window.history.state, "", "/");
+    startLanding();   // le contenu du lien s'affiche comme une page d'arrivée (utils/landing.js) jusqu'à sa fermeture
     const { type, id } = linkRoute;
     if(type === "anime") setDetailAnime({ mal_id: id, seedData: null }); // eslint-disable-line react-hooks/set-state-in-effect
     else if(type === "post") setLinkPostId(id);
     else if(type === "user") { if(guest) setLinkUserLocked(id); else setOpenUser(id); }
     else if(type === "thread") {
-      sb.query(`forum_threads?id=eq.${id}&select=*&limit=1`).then(rows => { if(rows?.[0]) setLinkThread(rows[0]); }).catch(() => {});
+      sb.query(`forum_threads?id=eq.${id}&select=*&limit=1`)
+        .then(rows => { if(rows?.[0]) setLinkThread(rows[0]); else endLanding(); })   // sujet introuvable : rien à afficher, pas de page d'arrivée
+        .catch(() => endLanding());
     }
   }, [linkRoute, appReady, guest]);
+
+  // Fin de la page d'arrivée : dès qu'aucune fenêtre n'est plus ouverte, l'appli reprend sa forme (et le titre de l'onglet, celui de l'accueil)
+  const anyLinkModal = !!(detailAnime || openUser || linkThread || linkPostId || linkUserLocked);
+  const hadLinkModal = useRef(false);
+  useEffect(() => {
+    if(anyLinkModal) { hadLinkModal.current = true; return; }
+    if(!hadLinkModal.current) return;
+    hadLinkModal.current = false;
+    endLanding();
+    document.title = SITE_TITLE;
+  }, [anyLinkModal]);
 
   const changeTab = (tab) => {
     if (tab === activeTab) return;
@@ -927,15 +947,20 @@ function Shell() {
   const pages = {
     moodboard: <MoodboardView onOpenDetail={openDetail} />,
     search:    <SearchView onOpenDetail={openDetail} onOpenUser={openUserFn} />,
-    forum:     <ForumView onOpenDetail={openDetail} onOpenUser={openUserFn}
+    forum:     <ForumView onOpenDetail={openDetail} onOpenUser={openUserFn} onOpenAwards={() => setShowAwards(true)}
                  pendingJoinGame={pendingJoinGame} onClearPendingJoin={() => setPendingJoinGame(null)} />,
     // Onglet JEUX : appli de bureau uniquement (le site garde les jeux dans le forum)
-    ...(isDesktopApp() ? { games: <GamesView
+    ...(isDesktopApp() ? { games: <GamesView onOpenAwards={() => setShowAwards(true)}
                  pendingJoinGame={pendingJoinGame} onClearPendingJoin={() => setPendingJoinGame(null)} /> } : {}),
     messages:  <MessagesView />,
   };
 
   const desktop = isDesktopApp();
+  // Bloc de fin d'année : tout en haut, juste sous l'en-tête, sur le Forum (site et bureau) et sur les Jeux (bureau). Largeur = celle du contenu de la page.
+  const yearEndOn = activeTab === "forum" || (desktop && activeTab === "games");
+  const yearEndWidth = desktop ? (activeTab === "games" ? 1100 : 1280) : 1152;
+  const yearEndGutter = desktop && activeTab === "games" ? 32 : 24;
+
   // Invité : Moodboard, recherche, fil et forum ouverts (lecture seule), les autres onglets invitent à se connecter
   const locked = guest && !GUEST_TABS.includes(activeTab);
 
@@ -946,39 +971,58 @@ function Shell() {
       <Header activeTab={activeTab} onChangeTab={changeTab} onOpenSettings={() => { setSettingsCat(null); setShowSettings(true); }}
         onOpenDownload={isInstalledApp() ? undefined : () => setActivePage("download")}
         onJoinGame={payload => { changeTab(desktop ? "games" : "forum"); setPendingJoinGame(payload); }} />
+      {yearEndOn && <YearEndBanner onOpen={() => setShowAwards(true)} maxWidth={yearEndWidth} gutter={yearEndGutter} />}
       <main>
         {/* Feed and Profile stay mounted for cross-sync */}
         <Suspense fallback={null}>
           <div style={{display: activeTab==="feed" ? "block" : "none"}}>
-            <FeedView onOpenUser={openUserFn} onOpenDetail={openDetail}/>
+            <ErrorBoundary variant="view"><FeedView onOpenUser={openUserFn} onOpenDetail={openDetail}/></ErrorBoundary>
           </div>
           {!guest && (
             <div style={{display: activeTab==="profile" ? "block" : "none"}}>
-              <ProfileView onOpenDetail={openDetail} onOpenSettings={(cat) => { setSettingsCat(typeof cat === "string" ? cat : null); setShowSettings(true); }} onOpenUser={setOpenUser} />
+              <ErrorBoundary variant="view">
+                <ProfileView onOpenDetail={openDetail} onOpenSettings={(cat) => { setSettingsCat(typeof cat === "string" ? cat : null); setShowSettings(true); }} onOpenUser={setOpenUser} />
+              </ErrorBoundary>
             </div>
           )}
         </Suspense>
         {/* Other pages unmount when hidden — no sync needed */}
         {locked ? <GuestLockedView tab={activeTab} /> : (
           <Suspense fallback={<div className="py-24"><Spinner /></div>}>
-            {pages[activeTab]}
+            <ErrorBoundary variant="view" resetKey={activeTab}>{pages[activeTab]}</ErrorBoundary>
           </Suspense>
         )}
       </main>
       <Footer onOpenPage={(p) => { if(p==="legal"||p==="privacy") setLegalPage(p); else setActivePage(p); }}/>
       <Suspense fallback={null}>
-        {!guest && <ChatBubble hidden={activeTab === "messages"} />}
+        {!guest && <ErrorBoundary variant="silent"><ChatBubble hidden={activeTab === "messages"} /></ErrorBoundary>}
 
-        {showSettings && <SettingsView initialCategory={settingsCat} onClose={() => setShowSettings(false)} />}
+        {showSettings && (
+          <ErrorBoundary variant="modal" overlay onClose={() => setShowSettings(false)}>
+            <SettingsView initialCategory={settingsCat} onClose={() => setShowSettings(false)} />
+          </ErrorBoundary>
+        )}
+
+        {showAwards && (
+          <ErrorBoundary variant="modal" overlay onClose={() => setShowAwards(false)}>
+            <AwardsHub onClose={() => setShowAwards(false)} />
+          </ErrorBoundary>
+        )}
+
+        <ErrorBoundary variant="silent">
+          <QuickCardHost onOpenDetail={openDetail} />
+        </ErrorBoundary>
 
         {detailAnime && (
-          <AnimeDetailModal
-            malId={detailAnime.mal_id}
-            seedData={detailAnime.seedData}
-            onClose={closeDetail}
-            onOpenDetail={openDetail}
-            onOpenUser={openUserFn}
-          />
+          <ErrorBoundary variant="modal" overlay onClose={closeDetail} resetKey={detailAnime.mal_id}>
+            <AnimeDetailModal
+              malId={detailAnime.mal_id}
+              seedData={detailAnime.seedData}
+              onClose={closeDetail}
+              onOpenDetail={openDetail}
+              onOpenUser={openUserFn}
+            />
+          </ErrorBoundary>
         )}
       </Suspense>
 
@@ -992,12 +1036,16 @@ function Shell() {
 
       {linkThread && (
         <Suspense fallback={null}>
-          <ThreadModal thread={linkThread} username={myUsername} onClose={() => setLinkThread(null)} onOpenUser={openUserFn} />
+          <ErrorBoundary variant="modal" overlay onClose={() => setLinkThread(null)}>
+            <ThreadModal thread={linkThread} username={myUsername} onClose={() => setLinkThread(null)} onOpenUser={openUserFn} />
+          </ErrorBoundary>
         </Suspense>
       )}
       {linkPostId && (
         <Suspense fallback={null}>
-          <PostLinkModal postId={linkPostId} onClose={() => setLinkPostId(null)} onOpenUser={openUserFn} />
+          <ErrorBoundary variant="modal" overlay onClose={() => setLinkPostId(null)}>
+            <PostLinkModal postId={linkPostId} onClose={() => setLinkPostId(null)} onOpenUser={openUserFn} />
+          </ErrorBoundary>
         </Suspense>
       )}
       {linkUserLocked && guest && (
@@ -1011,7 +1059,9 @@ function Shell() {
 
       {openUser && !guest && (
         <Suspense fallback={null}>
-          <UserProfileModal username={openUser} onClose={() => setOpenUser(null)} onOpenDetail={openDetail} onOpenUser={setOpenUser} />
+          <ErrorBoundary variant="modal" overlay onClose={() => setOpenUser(null)} resetKey={openUser}>
+            <UserProfileModal username={openUser} onClose={() => setOpenUser(null)} onOpenDetail={openDetail} onOpenUser={setOpenUser} />
+          </ErrorBoundary>
         </Suspense>
       )}
       <DesktopUpdateBanner />

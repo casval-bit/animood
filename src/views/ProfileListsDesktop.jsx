@@ -68,7 +68,7 @@ export function ProfileListsDesktop({ t, watchlistIds, highlights, customLists, 
           ids={watchlistIds} animeCache={animeCache} onClick={() => onOpenList("watchlist")} />
         <Tile delay={60} color="#ef4444"
           icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>}
-          title="Highlights" subtitle={`${t.animeCount(highlights.length)} · ${t.highlightsSuffix}`}
+          title={t.favoritesListTitle} subtitle={`${t.animeCount(highlights.length)} · ${t.highlightsSuffix}`}
           ids={highlights} animeCache={animeCache} onClick={() => onOpenList("highlights")} />
         {customLists.map((list, i) => (
           <Tile key={list.id} delay={120 + i * 50} color="rgb(var(--ac-a78bfa))" icon={<span style={{ fontSize: 14 }}>📋</span>} title={list.name}

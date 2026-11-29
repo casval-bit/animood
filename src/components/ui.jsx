@@ -1,6 +1,7 @@
 // ─── SHARED UI PRIMITIVES — glass cards, gradient buttons, chips, tabs ────────
 // Reuses the design tokens from constants/theme.js across the whole app so
 // every screen reads as one product.
+import { useEffect, useRef } from "react";
 import { GRADIENT_PRIMARY, GLASS, GLASS_STYLE } from "../constants/theme.js";
 import { useApp } from "../context/useApp.js";
 import { useLang } from "../context/useLang.js";
@@ -56,14 +57,22 @@ export function ChipGroup({ items, value, onToggle }) {
 }
 
 // Underline-style tabs — used by Profile / UserProfileModal / Search category switchers.
-export function TabBar({ tabs, active, onChange, className = "" }) {
+// `scrollable` : une seule ligne qu'on fait défiler du doigt / à la molette quand les onglets ne tiennent pas (Paramètres : 6 à 8 onglets sur un téléphone) ;
+// l'onglet actif est ramené dans la vue. Sans cette option, rien ne change (les autres pages gardent leur barre d'origine).
+export function TabBar({ tabs, active, onChange, className = "", scrollable = false }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if(!scrollable) return;
+    ref.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [active, scrollable]);
   return (
-    <div className={`flex gap-1 border-b border-white/6 ${className}`}>
+    <div ref={ref} role={scrollable ? "tablist" : undefined}
+      className={`flex gap-1 border-b border-white/6 ${scrollable ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""} ${className}`}>
       {tabs.map(t => {
         const isActive = active === t.id;
         return (
-          <button key={t.id} onClick={() => onChange(t.id)}
-            className="relative flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-bold transition"
+          <button key={t.id} onClick={() => onChange(t.id)} data-active={isActive ? "true" : undefined} role={scrollable ? "tab" : undefined} aria-selected={scrollable ? isActive : undefined}
+            className={`relative flex items-center gap-1.5 py-2.5 text-[13px] font-bold transition ${scrollable ? "shrink-0 whitespace-nowrap px-3" : "px-4"}`}
             style={{ color: isActive ? "var(--text-1)" : "var(--text-4)" }}>
             {t.emoji && <span className={isActive ? "" : "opacity-50 grayscale"}>{t.emoji}</span>}
             {t.label}
@@ -92,19 +101,19 @@ export function BookmarkIcon({ filled, color = "#22c55e", size = 14 }) {
   );
 }
 
-// Eye icon for watched
-function EyeIcon({ filled, color = "rgb(var(--ac-818cf8))" }) {
+// Eye icon for watched (aussi utilisée par la carte de survol, components/QuickCardHost.jsx)
+export function EyeIcon({ filled, color = "rgb(var(--ac-818cf8))", size = 14 }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
       <circle cx="12" cy="12" r="3" fill={filled ? color : "none"}/>
     </svg>
   );
 }
 
-// Quick-tap watchlist/watched + highlight toggles overlaid on a poster — always
+// Quick-tap watchlist/watched + favorite (heart) toggles overlaid on a poster — always
 // visible (not hover-only) so it works as well on mobile taps as on desktop clicks.
-// Highlights reuse the profile's 5-slot favorites showcase (first 5 auto-synced).
+// The heart adds to the « Favoris » list (`highlights`); it never touches the profile's 5-slot top 5 (`favorites`).
 export function QuickActionIcons({ anime, variant = "watched" }) {
   const { me, saveMe, guest } = useApp();
   const { lang } = useLang();
@@ -131,13 +140,7 @@ export function QuickActionIcons({ anime, variant = "watched" }) {
 
   const toggleHighlight = (e) => {
     e.stopPropagation();
-    const newHighlights = isHighlighted
-      ? highlights.filter(id => id !== malId)
-      : [...highlights, malId];
-    // Sync first 5 highlights into favorites slots
-    const newFavs = [null,null,null,null,null];
-    newHighlights.slice(0,5).forEach((id,i) => { newFavs[i] = id; });
-    saveMe({ ...me, highlights: newHighlights, favorites: newFavs });
+    saveMe({ ...me, highlights: isHighlighted ? highlights.filter(id => id !== malId) : [...highlights, malId] });
   };
 
   return (
@@ -170,12 +173,9 @@ export function QuickActionIcons({ anime, variant = "watched" }) {
   );
 }
 
+// Note de la communauté (MyAnimeList) sur une affiche : « ★ 8.9 », sur 10 comme partout dans le site (jamais 5 étoiles). Rien si l'animé n'a pas de note.
 export function StarRatingDisplay({ score }) {
-  const filled = Math.max(0, Math.min(5, Math.round((score||0)/2)));
-  return (
-    <span className="text-xs tracking-tight">
-      <span className="text-amber-400">{"★".repeat(filled)}</span>
-      <span className="text-slate-700">{"★".repeat(5-filled)}</span>
-    </span>
-  );
+  const n = Number(score);
+  if (!(n > 0)) return null;
+  return <span className="text-xs font-extrabold tracking-tight text-amber-400" title={`${n.toFixed(1)}/10`}>★ {n.toFixed(1)}</span>;
 }

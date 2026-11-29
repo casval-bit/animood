@@ -14,6 +14,7 @@ lire les messages privés et modifier / supprimer le contenu des autres.
 | `security_rls_4_guest_read.sql` | **Étape 4** (mode invité) : un visiteur non connecté peut **lire** le fil, ses commentaires et sondages, et le forum, plus le pseudo / nom / avatar des profils (rien d'autre du profil). Aucune écriture sans compte. |
 | `security_rls_4_rollback.sql` | Retour en arrière de **l'étape 4 seule** (le fil et le forum redeviennent réservés aux membres). |
 | `security_rls_rollback.sql` | **Retour en arrière complet** : remet l'ancien fonctionnement (tout ouvert, étapes 1 à 3). Aucune donnée n'est touchée. |
+| `client_errors_schema.sql` | **Rapports d'erreurs** (v.14.07) : la seule table que n'importe quel visiteur, même sans compte, peut remplir. Écriture seule (aucune lecture, aucune modification, aucun retrait pour lui), taille de chaque champ plafonnée, pseudo / e-mail / jeton masqués avant l'envoi, lignes de plus de 30 jours supprimées chaque jour. Toi seul lis (Table Editor ou SQL Editor). Retour en arrière : `drop view public.client_errors_summary; drop table public.client_errors;` |
 | `scripts/check_rls.mjs` | Contrôle en lecture seule de ce qu'un visiteur peut lire : `node --env-file=.env scripts/check_rls.mjs` |
 
 ## Ordre à respecter

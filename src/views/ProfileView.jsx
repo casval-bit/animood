@@ -27,8 +27,11 @@ import { GRADIENT_PRIMARY, GRADIENT_TEXT, GLASS, GLASS_STYLE } from "../constant
 import { GlossBars, HudCard, HudTitle, HudChip, HudTabs } from "./profileHud.jsx";
 import { useHudCss } from "./hudCss.js";
 import { ProfileListsDesktop } from "./ProfileListsDesktop.jsx";
-import { ProfileStatsDesktop } from "./ProfileStatsDesktop.jsx";
+import { ProfileStats } from "./ProfileStats.jsx";
 import { withAlpha } from "../utils/withAlpha.js";
+import { recentlyWatched } from "../utils/recentlyWatched.js";
+import { ShareButton } from "../components/ShareButton.jsx";
+import { linkPath } from "../utils/shareLinks.js";
 
 // ─── PERSONAL MOOD RADAR ──────────────────────────────────────────────────────
 function PersonalMoodRadar({ ratings, watched, bare = false }) {
@@ -55,7 +58,7 @@ function PersonalMoodRadar({ ratings, watched, bare = false }) {
             const hasData = MOOD_KEYS.some(k => (row[k]||0) > 0);
             if(hasData) { MOOD_KEYS.forEach(k => { totals[k] += row[k]||0; }); cnt++; }
           });
-        } catch {}
+        } catch { /* ignore */ }
       }
       if(cancelled) return;
       if(cnt > 0) {
@@ -79,282 +82,7 @@ function PersonalMoodRadar({ ratings, watched, bare = false }) {
   );
 }
 
-// ─── TOP GENRES ───────────────────────────────────────────────────────────────
-function TopGenres({ watched }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const [top5, setTop5] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if(watched.length === 0) { setLoading(false); return; }
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      const genreCount = {};
-      const chunks = [];
-      for(let i=0;i<watched.length;i+=100) chunks.push(watched.slice(i,i+100));
-      for(const chunk of chunks) {
-        try {
-          const rows = await sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=genres`);
-          (rows||[]).forEach(row => { (row.genres||[]).forEach(g => { const name=g.name||g; genreCount[name]=(genreCount[name]||0)+1; }); });
-        } catch {}
-      }
-      if(cancelled) return;
-      setTop5(Object.entries(genreCount).sort((a,b)=>b[1]-a[1]).slice(0,5));
-      setLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [watched.length]);
-
-  if(loading) return <div><div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topGenresTitle}</div><Spinner label={t.topGenresLoading} /></div>;
-  if(top5.length === 0) return null;
-  const max = top5[0][1];
-
-  return (
-    <div>
-      <div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topGenresTitle}</div>
-      <div className="flex flex-col gap-2">
-        {top5.map(([name,count]) => (
-          <div key={name}>
-            <div className="mb-1 flex justify-between"><span className="text-[11px] font-semibold text-slate-300">{name}</span><span className="text-[10px] text-slate-500">{count}</span></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/6">
-              <div className="h-full rounded-full transition-[width] duration-500" style={{ width:`${(count/max)*100}%`, background: GRADIENT_PRIMARY }} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const getTabs = (t) => [{id:"profile",label:t.tabProfile},{id:"journal",label:t.tabJournal},{id:"lists",label:t.tabLists},{id:"posts",label:t.tabPosts},{id:"stats",label:t.tabStats}];
-
-// ─── STATS TAB ────────────────────────────────────────────────────────────────
-const MOOD_META_STATS = {
-  emotional:{emoji:"💔",color:"#A78BFA",label:"Emotional"},
-  happy:    {emoji:"✨",color:"#FFD93D",label:"Happy"},
-  hype:     {emoji:"⚡",color:"#F97316",label:"Hype"},
-  dark:     {emoji:"🩸",color:"#EF4444",label:"Dark"},
-  chill:    {emoji:"🌿",color:"#34D399",label:"Chill"},
-  twisted:  {emoji:"🌀",color:"#06B6D4",label:"Twisted"},
-  in_love:  {emoji:"🌸",color:"#F9A8D4",label:"In Love"},
-  thrills:  {emoji:"🎢",color:"#FB923C",label:"Thrills"},
-};
-
-function StatBars({ items, color, sortKey, onToggleSort }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const sorted = [...items].sort((a,b) => sortKey==="avg"
-    ? (parseFloat(b.avg)||0) - (parseFloat(a.avg)||0)
-    : b.count - a.count
-  );
-  const max = Math.max(...sorted.map(x => sortKey==="avg" ? parseFloat(x.avg)||0 : x.count), 1);
-  return (
-    <div>
-      <div className="flex justify-end mb-2 gap-1">
-        {["count","avg"].map(k => (
-          <button key={k} onClick={()=>onToggleSort(k)}
-            className="text-[9px] px-2 py-0.5 rounded-full font-bold transition"
-            style={{background:sortKey===k?"rgba(var(--ac-7c3aed),0.3)":"rgba(255,255,255,0.05)",
-                    color:sortKey===k?"rgb(var(--ac-c084fc))":"var(--text-4)"}}>
-            {k==="count"?t.sortCount:t.sortAvgRating}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-col gap-2">
-        {sorted.map(item => {
-          const val = sortKey==="avg" ? parseFloat(item.avg)||0 : item.count;
-          return (
-            <div key={item.name}>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-slate-300 font-semibold truncate max-w-[60%]">{item.name}</span>
-                <span className="text-slate-500 shrink-0 ml-2">
-                  {sortKey==="avg"
-                    ? (item.avg ? `★${item.avg} · ${item.count}` : item.count)
-                    : (item.count + (item.avg ? ` · ★${item.avg}` : ""))}
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-white/6 overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-500"
-                  style={{width:`${(val/max)*100}%`, background:color}}/>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function YearCurve({ data }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  if(!data?.length) return null;
-  const W = 600, H = 160, PAD = 32;
-  const years = data.map(d=>d.year);
-  const avgs  = data.map(d=>d.avg);
-  const minY = Math.floor(Math.min(...avgs) - 0.5);
-  const maxY = Math.ceil(Math.max(...avgs) + 0.5);
-  const minX = Math.min(...years), maxX = Math.max(...years);
-  const toX = y => PAD + ((y - minX) / Math.max(maxX - minX, 1)) * (W - PAD*2);
-  const toY = v => H - PAD - ((v - minY) / Math.max(maxY - minY, 1)) * (H - PAD*2);
-  // Smooth bezier path
-  const pts = data.map(d => [toX(d.year), toY(d.avg)]);
-  let path = `M ${pts[0][0]} ${pts[0][1]}`;
-  for(let i=1; i<pts.length; i++) {
-    const cpx = (pts[i-1][0] + pts[i][0]) / 2;
-    path += ` C ${cpx} ${pts[i-1][1]} ${cpx} ${pts[i][1]} ${pts[i][0]} ${pts[i][1]}`;
-  }
-  // Y grid lines
-  const gridY = [];
-  for(let v = Math.ceil(minY); v <= Math.floor(maxY); v++) gridY.push(v);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{maxHeight:160}}>
-      {gridY.map(v => (
-        <g key={v}>
-          <line x1={PAD} x2={W-PAD} y1={toY(v)} y2={toY(v)} stroke="rgba(255,255,255,0.06)" strokeWidth="1"/>
-          <text x={PAD-4} y={toY(v)+4} textAnchor="end" fontSize="8" fill="rgba(148,163,184,0.6)">{v}</text>
-        </g>
-      ))}
-      <path d={path} fill="none" stroke="rgb(var(--ac-7c3aed))" strokeWidth="2" strokeLinejoin="round"/>
-      <path d={path + ` L ${pts[pts.length-1][0]} ${H-PAD} L ${pts[0][0]} ${H-PAD} Z`}
-        fill="rgba(var(--ac-7c3aed),0.1)" strokeWidth="0"/>
-      {data.map((d,i) => (
-        <circle key={i} cx={toX(d.year)} cy={toY(d.avg)} r="3"
-          fill="rgb(var(--ac-7c3aed))" stroke="rgb(var(--ac-c084fc))" strokeWidth="1.5">
-          <title>{t.yearTooltip(d.year, d.avg, d.count)}</title>
-        </circle>
-      ))}
-      {/* X axis labels — every 5 years */}
-      {data.filter(d=>d.year%5===0).map(d=>(
-        <text key={d.year} x={toX(d.year)} y={H-4} textAnchor="middle" fontSize="8" fill="rgba(148,163,184,0.5)">{d.year}</text>
-      ))}
-    </svg>
-  );
-}
-
-function StatsTab({ statsData, ratings, watched }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const [genreSort,    setGenreSort]    = useState("count");
-  const [studioSort,   setStudioSort]   = useState("count");
-  const [vaSort,       setVaSort]       = useState("count");
-  const [directorSort, setDirectorSort] = useState("count");
-  const [moodSort,     setMoodSort]     = useState("count");
-
-  const rated = Object.keys(ratings).map(Number);
-  const moodItems = statsData.moodAvgData || [];
-
-  return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      {/* Compteurs globaux */}
-      <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          {l:t.statAnimeWatchedTV, v: watched.length},
-          {l:t.statEpisodesWatched,v: statsData.totalEpisodes.toLocaleString()},
-          {l:t.statAnimeRated,     v: rated.length},
-          {l:t.statAvgRating,      v: rated.length
-            ? (rated.reduce((a,id)=>a+(ratings[id]?.score||0),0)/rated.length).toFixed(2) : "—"},
-        ].map(s => (
-          <div key={s.l} className="rounded-xl border border-white/6 bg-white/3 p-4 text-center">
-            <div className="text-2xl font-black text-violet-400">{s.v}</div>
-            <div className="mt-1 text-[10px] text-slate-500">{s.l}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Histogramme des notes */}
-      <div className="lg:col-span-2">
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.ratingDistribution}</div>
-        <div className="rounded-2xl border border-white/6 bg-white/3 p-4">
-          <ScoreChart ratings={ratings}/>
-        </div>
-      </div>
-
-      {/* Courbe note par année */}
-      {statsData.yearCurve?.length > 1 && (
-        <div className="lg:col-span-2">
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.avgRatingByYear}</div>
-          <div className="rounded-2xl border border-white/6 bg-white/3 p-4">
-            <YearCurve data={statsData.yearCurve}/>
-          </div>
-        </div>
-      )}
-
-      {/* Top Genres */}
-      <div>
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎌 Top Genres</div>
-        <StatBars items={statsData.topGenres} color="linear-gradient(90deg,rgb(var(--ac-7c3aed)),rgb(var(--ac-4f46e5)))"
-          sortKey={genreSort} onToggleSort={setGenreSort}/>
-      </div>
-
-      {/* Top Studios */}
-      <div>
-        <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎬 Top Studios</div>
-        <StatBars items={statsData.topStudios} color="linear-gradient(90deg,rgb(var(--ac-ec4899)),#f97316)"
-          sortKey={studioSort} onToggleSort={setStudioSort}/>
-      </div>
-
-      {/* Top Voice Actors */}
-      {statsData.topVAs?.length > 0 && (
-        <div>
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎙️ Top Voice Actors</div>
-          <StatBars items={statsData.topVAs} color="linear-gradient(90deg,#34d399,#06b6d4)"
-            sortKey={vaSort} onToggleSort={setVaSort}/>
-        </div>
-      )}
-
-      {/* Top Directors */}
-      {statsData.topDirectors?.length > 0 && (
-        <div>
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">🎬 Top Réalisateurs</div>
-          <StatBars items={statsData.topDirectors} color="linear-gradient(90deg,#f59e0b,#ef4444)"
-            sortKey={directorSort} onToggleSort={setDirectorSort}/>
-        </div>
-      )}
-
-      {/* Moods */}
-      {moodItems.length > 0 && (
-        <div>
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.dominantMoods}</div>
-          <div className="flex justify-end mb-2 gap-1">
-            {["count","avg"].map(k => (
-              <button key={k} onClick={()=>setMoodSort(k)}
-                className="text-[9px] px-2 py-0.5 rounded-full font-bold transition"
-                style={{background:moodSort===k?"rgba(var(--ac-7c3aed),0.3)":"rgba(255,255,255,0.05)",
-                        color:moodSort===k?"rgb(var(--ac-c084fc))":"var(--text-4)"}}>
-                {k==="count"?t.moodSortCount:t.moodSortAvg}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-col gap-2">
-            {[...moodItems].sort((a,b) => moodSort==="avg" ? b.avg-a.avg : b.count-a.count).map(item => {
-              const val = moodSort==="avg" ? item.avg : item.count;
-              const max = Math.max(...moodItems.map(x => moodSort==="avg" ? x.avg : x.count), 1);
-              return (
-                <div key={item.key}>
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="text-slate-300 font-semibold">{MOOD_META_STATS[item.key]?.emoji} {MOOD_META_STATS[item.key]?.label}</span>
-                    <span className="text-slate-500">
-                      {moodSort==="count"
-                        ? t.moodStatCount(item.count, item.avg)
-                        : t.moodStatAvg(item.avg, item.count)}
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-white/6 overflow-hidden">
-                    <div className="h-full rounded-full transition-all duration-500"
-                      style={{width:`${(val/max)*100}%`, background:MOOD_META_STATS[item.key]?.color||"rgb(var(--ac-7c3aed))"}}/>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ─── PROFILE POST CARD ────────────────────────────────────────────────────────
 function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false }) {
@@ -380,7 +108,7 @@ function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false
     try {
       const rows = await sb.query(`comments?post_id=eq.${post.id}&order=created_at.asc&limit=50`);
       setPostComments(rows||[]);
-    } catch {}
+    } catch { /* ignore */ }
     setCommentsLoaded(true);
   };
 
@@ -395,14 +123,14 @@ function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false
       await sb.query(`posts?id=eq.${post.id}`, { method:"DELETE" });
       onDelete?.(post.id);
       dispatchPostEvent("delete", { id: post.id });
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const handleDeleteComment = async (commentId) => {
     try {
       await sb.query(`comments?id=eq.${commentId}`, { method:"DELETE" });
       setPostComments(p => p.filter(c=>c.id!==commentId));
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const toggleCommentLike = async (commentId) => {
@@ -657,7 +385,7 @@ function SpotlightCircle({ anime, lang, onOpen, onPick, onClear, size = 132, com
 // ─── HUD PANEL — dashboard high-tech style tablette holographique ─────────────
 
 
-function HudPanel({ me, rated, myUsername, unlockedBadges, activeBadge, onOpenBadges, t, lang = "fr", tilesOnly = false, noTiles = false }) {
+function HudPanel({ me, rated, myUsername, unlockedBadges, onOpenBadges, t, tilesOnly = false, noTiles = false }) {
   const gamePts = useGamePoints(myUsername);
   const avgScore = rated.length
     ? (rated.reduce((a, id) => a + (me.ratings[id]?.score || 0), 0) / rated.length).toFixed(1)
@@ -862,7 +590,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const [journalFilter, setJournalFilter] = useState(null);
   const [customListFilter, setCustomListFilter] = useState(null);
   const [journalGrid, setJournalGrid] = useState(true);
-  const [watchlistPage, setWatchlistPage] = useState(0);
   const [animeCache, setAnimeCache] = useState({});
   const [favPopup, setFavPopup] = useState(null);
   const [unlockedFrames, setUnlockedFrames] = useState([]);
@@ -894,7 +621,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
 
   const fetchAnime = async (id) => {
     if(!id || animeCache[id]) return;
-    try { const r = await jikan.getAnime(id); setAnimeCache(p => ({...p,[id]:r.data})); } catch {}
+    try { const r = await jikan.getAnime(id); setAnimeCache(p => ({...p,[id]:r.data})); } catch { /* ignore */ }
   };
 
   // ── « En boucle » (UN animé épinglé dans un cercle cadré) — site et bureau ────
@@ -910,12 +637,12 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const spotSyncKey = `animood_spotlight_synced_${myUsername}`;
   const persistSpotlight = (id) => {
     setSpotlightId(id);
-    try { id ? localStorage.setItem(spotKey, String(id)) : localStorage.removeItem(spotKey); } catch {}
+    try { id ? localStorage.setItem(spotKey, String(id)) : localStorage.removeItem(spotKey); } catch { /* ignore */ }
     sb.query(`profiles?username=eq.${encodeURIComponent(myUsername)}`, {
       method: "PATCH",
       headers: { ...sb.headers, "Prefer": "return=minimal" },
       body: JSON.stringify({ spotlight: id || null }),
-    }).then(() => { try { localStorage.setItem(spotSyncKey, "1"); } catch {} }).catch(()=>{});
+    }).then(() => { try { localStorage.setItem(spotSyncKey, "1"); } catch { /* ignore */ } }).catch(()=>{});
   };
   useEffect(() => {
     if(!myUsername) return;
@@ -927,17 +654,17 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           if(!row || !("spotlight" in row)) return; // colonne absente : on reste en local
           const v = row.spotlight ? parseInt(row.spotlight) : null;
           let local = null, synced = false;
-          try { local = parseInt(localStorage.getItem(spotKey)) || null; synced = localStorage.getItem(spotSyncKey) === "1"; } catch {}
+          try { local = parseInt(localStorage.getItem(spotKey)) || null; synced = localStorage.getItem(spotSyncKey) === "1"; } catch { /* ignore */ }
           if(v) {
             setSpotlightId(v);
-            try { localStorage.setItem(spotKey, String(v)); localStorage.setItem(spotSyncKey, "1"); } catch {}
+            try { localStorage.setItem(spotKey, String(v)); localStorage.setItem(spotSyncKey, "1"); } catch { /* ignore */ }
           } else if(local && !synced) {
             // choix fait avant l'existence de la colonne : on le monte une fois sur le serveur
             persistSpotlight(local);
           } else if(!v && synced) {
             // retiré depuis l'autre appareil
             setSpotlightId(null);
-            try { localStorage.removeItem(spotKey); } catch {}
+            try { localStorage.removeItem(spotKey); } catch { /* ignore */ }
           }
         }).catch(()=>{});
     };
@@ -949,21 +676,27 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   }, [myUsername]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if(spotlightId) fetchAnime(spotlightId); }, [spotlightId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Au premier affichage : le top 5 et la liste épinglée (les « Derniers vus » et la liste Favoris ont leurs propres effets, juste en dessous)
   useEffect(() => {
-    const priority = [
-      ...(me.favorites||[]).filter(Boolean).slice(0,5),
-      ...Object.keys(me.statuses||{}).filter(id => (me.statuses||{})[id]==="completed").map(Number)
-        .filter(id => !(me.hiddenCompleted||[]).includes(id)).slice(-5).reverse(),
-    ];
+    const priority = [...(me.favorites||[]).filter(Boolean).slice(0,5)];
     // Also load pinned list anime
     if(me.pinnedList) {
       const pl = (me.customLists||[]).find(l=>l.id===me.pinnedList);
       if(pl) pl.animeIds.slice(0,8).forEach(id => priority.push(id));
     }
-    // Load highlights anime
-    (me.highlights||[]).slice(0,8).forEach(id => priority.push(id));
     priority.forEach(id => fetchAnime(id));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // « Derniers vus » : les 5 derniers animés ajoutés aux « vus » (src/utils/recentlyWatched.js). La page reste ouverte quand on regarde ou
+  // note un animé : les affiches suivent donc le profil, pas seulement le premier affichage.
+  const recent = recentlyWatched(me);
+  const recentKey = recent.join(",");
+  useEffect(() => { recent.forEach(id => fetchAnime(id)); }, [recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Liste « Favoris » (le cœur des fiches) : le début au chargement, toute la liste quand on l'ouvre
+  const favShown = openList === "highlights" ? (me.highlights||[]) : (me.highlights||[]).slice(0,8);
+  const favShownKey = favShown.join(",");
+  useEffect(() => { favShown.forEach(id => fetchAnime(id)); }, [favShownKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if(tab !== "journal") return;
@@ -1030,8 +763,9 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
         const moodTotals = {}; const moodDominantCount = {}; const moodScores = {}; let moodCount = 0;
         MOOD_KEYS.forEach(k => { moodTotals[k] = 0; moodDominantCount[k] = 0; moodScores[k] = []; });
         let totalEpisodes = 0;
-        // Nouvelles stats (affichage bureau) : formats, temps de visionnage, écart avec la note de la communauté
+        // Formats, temps de visionnage, écart avec la note de la communauté (onglet Stats, site web et appli de bureau)
         const typeCounts = {}; let totalMinutes = 0; const deltaRows = [];
+        const popRows = []; // rang de popularité MAL de chaque animé vu (carte « grand public ou de niche »)
         const durMinutes = (a) => {
           const m = String(a.duration||"").toLowerCase();
           const h = /(\d+)\s*hr/.exec(m), mn = /(\d+)\s*min/.exec(m);
@@ -1045,7 +779,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
         for(const chunk of chunks) {
           try {
             const [animeRows, moodRows] = await Promise.all([
-              sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=mal_id,type,title,title_en,image_url,score,duration,genres,studios,characters,staff,episodes,year&limit=${chunk.length}`),
+              sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=mal_id,type,title,title_en,image_url,score,duration,genres,studios,characters,staff,episodes,year,popularity&limit=${chunk.length}`),
               sb.query(`mood_pts_v4?mal_id=in.(${chunk.join(",")})&select=mal_id,${MOOD_KEYS.join(",")}&limit=${chunk.length}`),
             ]);
 
@@ -1060,6 +794,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
               const perEp = durMinutes(a) || (a.type === "Movie" ? 100 : 24);
               if(eps0 > 0) totalMinutes += eps0 * perEp;
               if(userScore0 && a.score) deltaRows.push({ id:a.mal_id, title:a.title_en||a.title, img:a.image_url, user:userScore0, mal:a.score, delta:userScore0-a.score, type:a.type });
+              if(a.popularity > 0) popRows.push({ id:a.mal_id, title:a.title||a.title_en, img:a.image_url, pop:a.popularity, type:a.type, score:a.score });
 
               if(a.type && a.type !== "TV") return;
               const userScore = userScore0;
@@ -1112,7 +847,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                 moodCount++;
               }
             });
-          } catch {}
+          } catch { /* ignore */ }
         }
 
         const calcAvg = (scores) => scores?.length ? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1) : null;
@@ -1152,7 +887,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           up:   deltaRows.filter(r=>r.delta>=1).sort((a,b)=>b.delta-a.delta).slice(0,5),
           down: deltaRows.filter(r=>r.delta<=-1).sort((a,b)=>a.delta-b.delta).slice(0,5),
         };
-        setStatsData({ topGenres, topStudios, topVAs, topDirectors, moodAvgData, yearCurve, totalEpisodes, typeCounts, totalMinutes, deltas });
+        setStatsData({ topGenres, topStudios, topVAs, topDirectors, moodAvgData, yearCurve, totalEpisodes, typeCounts, totalMinutes, deltas, popRows });
       } catch(e) { console.error(e); }
       setStatsLoading(false);
     })();
@@ -1178,7 +913,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           try {
             const rows = await sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=genres`);
             (rows||[]).forEach(row => { (row.genres||[]).forEach(g => { const name=g.name||g; genreCounts[name]=(genreCounts[name]||0)+1; }); });
-          } catch {}
+          } catch { /* ignore */ }
         }
         const gamePoints = gameEloRows?.[0]?.points_total || 0;
         const unlockedF = [
@@ -1210,8 +945,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
 
   const getAnime = id => animeCache[id] || { mal_id:id, title:`MAL #${id}`, images:{jpg:{}} };
   const rated = Object.keys(me.ratings).map(Number);
-  const hidden = me.hiddenCompleted || [];
-  const completed = Object.entries(me.statuses||{}).filter(([,s])=>s==="completed").map(([id])=>Number(id)).filter(id=>!hidden.includes(id)).slice(-5).reverse();
 
   const watchlistIds = Object.entries(me.statuses||{}).filter(([,s])=>s==="watchlist").map(([id])=>parseInt(id));
   const allTrackedIds = [...new Set([...me.watched, ...watchlistIds])];
@@ -1297,7 +1030,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
     try {
       const res = await jikan.searchAnime({q:q.trim(),limit:8,order_by:"score",sort:"desc"});
       setListSearchResults(res.data||[]);
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const pinnedList = customLists.find(l=>l.id===pinnedListId)||null;
@@ -1401,6 +1134,8 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
               <span className="text-[13px] font-black text-slate-100">{followingCount}</span>
               <span className="text-[11px] text-slate-500">{t.followingLabel(followingCount)}</span>
             </button>
+            <div className="w-px h-3 bg-white/10"/>
+            <ShareButton path={linkPath.user(myUsername)} title={me.name || myUsername} style={{ fontSize: 11 }} />
           </div>
         </div>
 
@@ -1451,14 +1186,14 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
       {tab === "profile" && (
         <div className={desktop ? "grid gap-6 lg:grid-cols-2 lg:items-stretch" : "grid gap-8 lg:grid-cols-2 lg:items-stretch"}>
 
-          {/* LEFT — Favoris + Derniers vus + Liste épinglée
+          {/* LEFT — Top 5 + Derniers vus + Liste épinglée
               Desktop : la colonne s'étire sur toute la hauteur et répartit ses 3 blocs,
               pour que le bas de la liste épinglée tombe au niveau du bas du Mood Radar. */}
           <div className="flex flex-col gap-4">
-            {/* Favoris — toujours en premier */}
+            {/* Top 5 — toujours en premier */}
             <div className={leftCard}>
               <div className="mb-2.5 flex items-center justify-between">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.favoritesTitle}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topFiveTitle}</div>
                 <button onClick={()=>{ playSound("click"); setEditingFavs(e=>!e); }}
                   className="text-[10px] font-bold text-slate-500 hover:text-slate-300 transition">
                   {editingFavs ? t.editDone : t.editBtn}
@@ -1499,8 +1234,8 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
             <div className={leftCard}>
               <div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.recentlyWatchedTitle}</div>
               <div className="grid grid-cols-5 gap-2.5">
-                {completed.slice(0,5).map(id => <AnimePoster key={id} anime={getAnime(id)} onClick={onOpenDetail} loading />)}
-                {Array.from({length: Math.max(0,5-completed.length)}).map((_,i) => <div key={i} className="aspect-2/3 rounded-lg border-2 border-dashed border-white/6 bg-white/3" />)}
+                {recent.map(id => <AnimePoster key={id} anime={getAnime(id)} onClick={onOpenDetail} loading />)}
+                {Array.from({length: Math.max(0,5-recent.length)}).map((_,i) => <div key={i} className="aspect-2/3 rounded-lg border-2 border-dashed border-white/6 bg-white/3" />)}
               </div>
             </div>
 
@@ -1709,7 +1444,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
             <span className="text-slate-500 text-lg">›</span>
           </div>
 
-          {/* Highlights card */}
+          {/* Favoris (liste du cœur) : carte */}
           <div className="mb-3 flex items-center gap-4 rounded-2xl border border-white/7 bg-white/3 p-4 cursor-pointer hover:bg-white/6 transition"
             onClick={()=>setOpenList("highlights")}>
             <div className="flex gap-1 shrink-0">
@@ -1721,7 +1456,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                <span className="text-[13px] font-black text-slate-100">Highlights</span>
+                <span className="text-[13px] font-black text-slate-100">{t.favoritesListTitle}</span>
               </div>
               <div className="text-[11px] text-slate-500">{t.animeCount((me.highlights||[]).length)} · {t.highlightsSuffix}</div>
             </div>
@@ -1776,7 +1511,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
 
           </>}
 
-          {/* Highlights modal */}
+          {/* Favoris (liste du cœur) : fenêtre */}
           {openList==="highlights" && (
             <Modal onClose={()=>setOpenList(null)} maxWidth="max-w-3xl">
               {close=>(
@@ -1785,7 +1520,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                     <div>
                       <div className="flex items-center gap-2 text-sm font-black text-slate-100">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                        Highlights
+                        {t.favoritesListTitle}
                       </div>
                       <div className="text-[11px] text-slate-500">{t.animeCount((me.highlights||[]).length)} · {t.highlightsSuffixModal}</div>
                     </div>
@@ -1793,16 +1528,10 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                   </div>
                   {(me.highlights||[]).length>0?(
                     <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-                      {(me.highlights||[]).map((id,i)=>(
+                      {(me.highlights||[]).map(id=>(
                         <div key={id} className="relative group">
                           <AnimePoster anime={animeCache[id]} onClick={a=>{close();onOpenDetail(a);}} loading/>
-                          {i<5&&<div className="absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[8px] font-black text-black">{i+1}</div>}
-                          <button onClick={()=>{
-                            const newH=(me.highlights||[]).filter(hid=>hid!==id);
-                            const newFavs=[null,null,null,null,null];
-                            newH.slice(0,5).forEach((hid,j)=>{newFavs[j]=hid;});
-                            saveMe({...me,highlights:newH,favorites:newFavs});
-                          }} className="absolute -right-1 -top-1 hidden h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-red-500 text-[10px] font-black text-white group-hover:flex [@media(hover:none)]:flex">✕</button>
+                          <button onClick={()=>saveMe({...me,highlights:(me.highlights||[]).filter(hid=>hid!==id)})} className="absolute -right-1 -top-1 hidden h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-red-500 text-[10px] font-black text-white group-hover:flex [@media(hover:none)]:flex">✕</button>
                         </div>
                       ))}
                     </div>
@@ -1976,9 +1705,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
         ) : !statsData ? (
           <EmptyState emoji="📊" title={t.noStatsTitle} />
         ) : (
-          hud
-            ? <ProfileStatsDesktop statsData={statsData} ratings={me.ratings} watched={me.watched} statuses={me.statuses||{}} onOpenDetail={onOpenDetail}/>
-            : <StatsTab statsData={statsData} ratings={me.ratings} watched={me.watched}/>
+          <ProfileStats statsData={statsData} ratings={me.ratings} watched={me.watched} statuses={me.statuses||{}} onOpenDetail={onOpenDetail} username={myUsername}/>
         )
       )}
 

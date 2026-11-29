@@ -14,8 +14,6 @@ const an = (attr, values, dur, begin = 0, extra = "") =>
   `<animate attributeName="${attr}" values="${values}" dur="${dur}s" begin="${P(begin)}s" repeatCount="indefinite" ${extra}/>`;
 const tr = (type, values, dur, begin = 0, extra = "") =>
   `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${dur}s" begin="${P(begin)}s" repeatCount="indefinite" ${extra}/>`;
-const mo = (path, dur, begin = 0, extra = "") =>
-  `<animateMotion path="${path}" dur="${dur}s" begin="${P(begin)}s" repeatCount="indefinite" ${extra}/>`;
 const at = (x, y, rot = 0, sc = 1, inner = "") => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">${inner}</g>`;
 const radial = (a, r, inner) => { const [x, y] = ptc(r, a); return at(x, y, a + 90, 1, inner); };
 const wrap = (s, defs, body) => `<defs>${defs}</defs><g transform="scale(${P(s / 100)})">${body}</g>`;
@@ -227,7 +225,6 @@ const drift = (x0, y0, x1, y1, dur, begin, inner) =>
   `<g>${tr("translate", `${x0} ${y0};${x1} ${y1}`, dur, begin)}<g>${an("opacity", "0;1;1;0", dur, begin, 'keyTimes="0;.15;.75;1"')}${inner}</g></g>`;
 const ripple = (col, dur = 3, begin = 0, r0 = 51, r1 = 63) =>
   `<circle cx="50" cy="50" r="${r0}" fill="none" stroke="${col}" stroke-width=".9">${an("r", `${r0};${r1}`, dur, begin)}${an("opacity", ".75;0", dur, begin)}</circle>`;
-const pulse = (dur = 2.6, begin = 0) => tr("scale", "1;1.35;1", dur, begin);
 // aile faite de plumes : base en (0,0), s'ouvre vers la gauche (miroir pour la droite)
 const wing = (n, len, hgt, fillId, flap = 3.6) => {
   let f = "";
@@ -310,7 +307,7 @@ Object.assign(ART, {
   },
 
   games_grandmaster: (s) => {
-    let ry = ""; for (let i = 0; i < 20; i++) { const a = i * 18, long = i % 2 === 0, [x, y] = ptc(53, a); ry += radial(a, 53, `<path d="M-1.6,0L0,${long ? -17 : -9}L1.6,0Z" fill="${long ? "#fff" : "#fae8ff"}" opacity="${long ? 0.95 : 0.7}"/>`); }
+    let ry = ""; for (let i = 0; i < 20; i++) { const a = i * 18, long = i % 2 === 0; ry += radial(a, 53, `<path d="M-1.6,0L0,${long ? -17 : -9}L1.6,0Z" fill="${long ? "#fff" : "#fae8ff"}" opacity="${long ? 0.95 : 0.7}"/>`); }
     return wrap(s, `<linearGradient id="fg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0abfc"/><stop offset=".33" stop-color="#fde68a"/><stop offset=".66" stop-color="#67e8f9"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient>` + fGlow("fg4g", 1.8),
       `<circle cx="50" cy="50" r="64" fill="#fff" opacity="0">${an("opacity", "0;.07;0", 2.8)}</circle>` + `<g>${spin(36)}${ry}</g>` +
       rg("fg4", 3.4) + comet(51.4, 3.6, 1, 0, "#fff", 1.9) + comet(51.4, 3.6, 1, 180, "#fde68a", 1.9) +

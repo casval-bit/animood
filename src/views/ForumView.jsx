@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { fetchNewAnime, fetchUpcomingAnime, supabaseRowToAnime } from "../api/jikan.js";
+import { fetchNewAnime, supabaseRowToAnime } from "../api/jikan.js";
 import { fetchAiredDates } from "../api/anilist.js";
 import { sb, follows } from "../api/supabase.js";
 import { topMoods } from "../api/moods.js";
@@ -23,11 +23,12 @@ import { isDesktopApp } from "../utils/streamingLinks.js";
 import { safeWebUrl } from "../utils/safeUrl.js";
 import { ForumExplorer } from "../components/ForumExplorer.jsx";
 import { EditorialArticles } from "../components/EditorialArticles.jsx";
+import { Awards2026Entry } from "../components/Awards2026Entry.jsx";
 import { GuestSignInCard } from "../components/GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
+import { topFavorites } from "../utils/favoriteTally.js";
 
 const FALLBACK_IMG = "https://placehold.co/64x92/1a1a2e/818cf8?text=?";
-const TYPE_EMOJI = { TV:"📺", Movie:"🎬", OVA:"💿", ONA:"🌐", Special:"✨" };
 // Rows shown per section before the "Voir plus" toggle.
 const SECTION_PREVIEW = 8;
 const DISCUSSIONS_PREVIEW = 6;
@@ -185,7 +186,7 @@ function ThreadRow({ anime, onClick, metaLabel, trailerLink, convLink, statOverr
 // ─── One category = banner header + list of rows, à la forum sub-section ──────
 // `maxVisible` trims long lists (e.g. "Nouveaux animes") behind a "Voir plus" toggle
 // so obscure/low-interest entries don't dominate the page by default.
-function ForumCategory({ emoji, title, subtitle, items, onOpenDetail, metaLabel, trailerLink, convLink, statOverride, dominantMoods, maxVisible, t, compact = false }) {
+function ForumCategory({ title, subtitle, items, onOpenDetail, metaLabel, trailerLink, convLink, statOverride, dominantMoods, maxVisible, t, compact = false }) {
   const [expanded, setExpanded] = useState(false);
   if(!items.length) return null;
   const visible = maxVisible && !expanded ? items.slice(0, maxVisible) : items;
@@ -514,7 +515,7 @@ function ForumTabs({ tab, onChange, badges, t }) {
 // Unified game panel: a 2-column grid of buttons (each showing the player's own
 // score for that game) plus an inline top-10 leaderboard ranked by points_total,
 // with the player's own rank shown below it when they're outside the top 10.
-function GamePanel({ myUsername, following, onWordle, onPoster, onOpQuiz, onChain, onTimeline, onCluescale, onUndercover, onTierlist, t }) {
+function GamePanel({ myUsername, following, onWordle, onPoster, onOpQuiz, onChain, onTimeline, onCluescale, onUndercover, onTierlist, onAwards, t }) {
   const [elo, setElo]                 = useState(null);
   const [hover, setHover]             = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -567,6 +568,8 @@ function GamePanel({ myUsername, following, onWordle, onPoster, onOpQuiz, onChai
           emoji/label/score row left the label ~50px and misaligned the
           score-less Tierlist tile. */}
       <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
+        {/* AniMood 2026 : tuile à part, sur toute la largeur, en tête du panneau */}
+        {onAwards && <Awards2026Entry variant="tile" onOpen={onAwards} />}
         {GAMES.map(g => {
           const isHover = hover===g.id, rgb=g.color;
           return (
@@ -714,7 +717,7 @@ function EloLeaderboard({ gameType, myUsername, following }) {
   );
 }
 
-export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPendingJoin }) {
+export function ForumView({ onOpenDetail, onOpenUser, onOpenAwards, pendingJoinGame, onClearPendingJoin }) {
   const { myUsername, activityNotifications, markActivityRead, blockedUsers, guest } = useApp();
   const gt = useGuestT();
   // Invité : lecture seule, pas de nouveau sujet
@@ -872,19 +875,17 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
     return () => { cancelled = true; };
   }, []);
 
-  // Real "most favorited" — tallies every profile's pinned favorites (4-slot showcase),
-  // no fabricated counts.
+  // Vrai « les plus ajoutés en favoris » : le top 5 ET la liste Favoris de chaque membre (src/utils/favoriteTally.js), aucun chiffre inventé.
   useEffect(() => {
     let cancelled = false;
     sb.getAllFavorites().then(async profiles => {
       if(cancelled) return;
-      const counts = {};
-      profiles.forEach(p => (p.favorites || []).forEach(id => { if(id) counts[id] = (counts[id] || 0) + 1; }));
-      const topIds = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => parseInt(id));
+      const top = topFavorites(profiles, 5);
+      const topIds = top.map(f => f.id);
       if(!topIds.length) { setFavoritesLoaded(true); return; }
       const rows = await sb.getAnimeCacheByIds(topIds).catch(() => []);
       const byId = {}; rows.forEach(r => { byId[r.mal_id] = supabaseRowToAnime(r); });
-      const list = topIds.filter(id => byId[id]).map(id => ({ anime: byId[id], count: counts[id] }));
+      const list = top.filter(f => byId[f.id]).map(f => ({ anime: byId[f.id], count: f.count }));
       if(!cancelled) setFavorites(list);
     }).finally(() => { if(!cancelled) setFavoritesLoaded(true); });
     return () => { cancelled = true; };
@@ -907,7 +908,7 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
             profs.forEach(p => { cache[p.username] = p; });
             setProfileCache(cache);
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
     }).finally(() => { if(!cancelled) setThreadsLoaded(true); });
     return () => { cancelled = true; };
@@ -1078,6 +1079,7 @@ export function ForumView({ onOpenDetail, onOpenUser, pendingJoinGame, onClearPe
               onCluescale={()=>setShowCluescale(true)}
               onUndercover={()=>setShowUndercover(true)}
               onTierlist={()=>setShowTierlist(true)}
+              onAwards={onOpenAwards}
               t={t}
             />
           </div>

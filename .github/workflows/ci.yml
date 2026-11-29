@@ -1,0 +1,68 @@
+name: CI
+
+# Contrôle automatique à chaque push et à chaque pull request. Une croix rouge sur GitHub = quelque chose est cassé : ne pas fusionner avant d'avoir regardé.
+#   • « Tests, ESLint, build » : les tests unitaires, les couleurs à jour, ESLint SANS NOUVEAU problème (voir scripts/lint-guard.mjs), la construction du site.
+#   • « Tests dans un navigateur » : l'appli tourne vraiment dans Chromium (tests/e2e) : démarrage, onglets, carte de survol, liens partageables,
+#     mode invité, page de secours. En cas d'échec, les captures d'écran sont jointes à l'exécution (Artifacts).
+# Les tags « v* » (publication de l'appli de bureau) ne relancent pas ce contrôle : desktop-release.yml s'en occupe.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+# Lecture seule : ce contrôle ne publie rien
+permissions:
+  contents: read
+
+# Un nouveau push sur la même branche annule le contrôle en cours (inutile de finir celui d'avant)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tests, ESLint, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      # --ignore-scripts : on ne télécharge pas Electron (plus de 100 Mo) pour tester le site
+      - run: npm ci --ignore-scripts
+      - name: Tests unitaires
+        run: npm test
+      - name: Palettes de couleurs à jour
+        run: npm run palettes -- --check
+      - name: ESLint, aucun nouveau problème
+        run: npm run lint:check
+      - name: Construction du site
+        run: npm run build
+
+  e2e:
+    name: Tests dans un navigateur
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Tests dans un navigateur
+        run: npm run e2e
+      - name: Captures d'écran des échecs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-captures
+          path: tests/e2e/out
+          if-no-files-found: ignore
+          retention-days: 7

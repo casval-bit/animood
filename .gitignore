@@ -35,5 +35,8 @@ android/*.aab
 dist-electron
 android/*.apk
 
+# Tests dans un navigateur : captures d'écran des échecs
+tests/e2e/out
+
 # Fichiers de progression des anciens scripts de synchro (locaux)
 seasons_*.json
