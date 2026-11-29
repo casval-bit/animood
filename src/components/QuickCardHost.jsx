@@ -1,7 +1,7 @@
 // ─── Carte des affiches : survol à la souris, appui long au doigt — site, appli de bureau et APK ──────────────────────────────────
 // Marquer un temps d'arrêt (~0,4 s) sur une affiche (recherche, profil, moodboard…) avec la souris, ou la garder le doigt posé (~0,5 s) sur un écran
-// tactile, ouvre une petite carte à côté d'elle : infos de l'animé et actions immédiates — note sur 10 (dix étoiles), vu, highlight, watchlist, statut,
-// listes — sans ouvrir la fiche. Inspiré de la carte de survol de Millimetre.
+// tactile, ouvre une petite carte à côté d'elle : infos de l'animé et actions immédiates — note sur 10 (dix étoiles), vu, favori (cœur), watchlist, statut,
+// listes — sans ouvrir la fiche. Un visiteur sans compte (mode invité) voit les infos et une invitation à se connecter, pas les actions. Inspiré de la carte de survol de Millimetre.
 //   · une seule instance, montée dans App.jsx (Shell) ; les affiches se signalent avec {...quickProps(id)} (attribut data-quick-anime, utils/quickActions.js) ;
 //   · le minutage de la souris (arrêt, passage d'une affiche à l'autre, délai de grâce) est dans utils/hoverIntent.js, celui du doigt (appui long, tolérance de
 //     mouvement, « clic » de fin de geste avalé) dans utils/longPress.js, les changements du profil dans utils/quickActions.js : tous trois testés ;
@@ -32,6 +32,8 @@ import { QUICK_CARD_I18N } from "../constants/quickCardI18n.js";
 import { COMMON_I18N } from "../constants/commonI18n.js";
 import { STATUS_LABELS, STATUS_COLORS } from "../constants/statuses.js";
 import { BookmarkIcon, EyeIcon } from "./ui.jsx";
+import { useGuestT } from "../hooks/useGuestT.js";
+import { GuestSignInCard } from "./GuestGate.jsx";
 
 // 372 px sur un écran large ; sur téléphone, la largeur de l'écran moins une marge de 12 px de chaque côté
 const CARD_W = "min(372px, calc(100vw - 24px))";
@@ -134,7 +136,8 @@ function PanelButton({ open, onClick, children, label }) {
 
 // ── La carte ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function QuickCard({ el, id, onClose, onDismiss, onOpenDetail }) {
-  const { me, saveMe, myUsername } = useApp();
+  const { me, saveMe, myUsername, guest } = useApp();
+  const gt = useGuestT();
   const { lang } = useLang();
   const { playSound } = useSound();
   const t = QUICK_CARD_I18N[lang] || QUICK_CARD_I18N.fr;
@@ -246,7 +249,12 @@ function QuickCard({ el, id, onClose, onDismiss, onOpenDetail }) {
         </div>
       </div>
 
-      {/* ── Actions ── */}
+      {/* ── Actions (invité : invitation à se connecter) ── */}
+      {guest ? (
+        <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(var(--fg-rgb),0.08)" }}>
+          <GuestSignInCard title={gt.rateTitle} text={gt.rateText} />
+        </div>
+      ) : (
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px 12px", borderTop: "1px solid rgba(var(--fg-rgb),0.08)" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 22 }}>
@@ -318,6 +326,7 @@ function QuickCard({ el, id, onClose, onDismiss, onOpenDetail }) {
             )
         )}
       </div>
+      )}
     </div>
   );
 }

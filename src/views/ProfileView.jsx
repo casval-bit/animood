@@ -30,6 +30,8 @@ import { ProfileListsDesktop } from "./ProfileListsDesktop.jsx";
 import { ProfileStats } from "./ProfileStats.jsx";
 import { withAlpha } from "../utils/withAlpha.js";
 import { recentlyWatched } from "../utils/recentlyWatched.js";
+import { ShareButton } from "../components/ShareButton.jsx";
+import { linkPath } from "../utils/shareLinks.js";
 
 // ─── PERSONAL MOOD RADAR ──────────────────────────────────────────────────────
 function PersonalMoodRadar({ ratings, watched, bare = false }) {
@@ -1182,6 +1184,8 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
               <span className="text-[13px] font-black text-slate-100">{followingCount}</span>
               <span className="text-[11px] text-slate-500">{t.followingLabel(followingCount)}</span>
             </button>
+            <div className="w-px h-3 bg-white/10"/>
+            <ShareButton path={linkPath.user(myUsername)} title={me.name || myUsername} style={{ fontSize: 11 }} />
           </div>
         </div>
 

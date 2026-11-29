@@ -45,3 +45,4 @@ await run("Salles en attente abandonnées supprimées", "DELETE", `game_rooms?st
 await run("Parties actives sans coup depuis 2 h clôturées", "PATCH", `game_rooms?status=eq.active&updated_at=lt.${ago(2 * HOUR)}`, { status: "finished" });
 await run("Anciennes salles terminées supprimées", "DELETE", `game_rooms?status=eq.finished&updated_at=lt.${ago(7 * DAY)}`);
 await run("Invitations périmées supprimées", "DELETE", `game_invites?status=eq.pending&created_at=lt.${ago(DAY)}`);
+await run("Rapports d'erreurs de plus de 30 jours supprimés", "DELETE", `client_errors?created_at=lt.${ago(30 * DAY)}`);   // table : supabase/client_errors_schema.sql

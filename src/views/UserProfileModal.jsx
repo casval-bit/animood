@@ -24,6 +24,7 @@ import { USER_PROFILE_MODAL_I18N } from "../constants/userProfileModalI18n.js";
 import { COMMON_I18N } from "../constants/commonI18n.js";
 import { COMPAT_I18N } from "../constants/compatI18n.js";
 import { linkPath } from "../utils/shareLinks.js";
+import { ShareButton } from "../components/ShareButton.jsx";
 
 const getTabs = (t) => [
   {id:"profile", label:t.tabProfile},
@@ -216,8 +217,8 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
             </div>
           )}
 
-          {/* Header */}
-          <div className="mb-5 flex items-start gap-4">
+          {/* Header (téléphone : les boutons passent sous le nom, sinon le nom est écrasé — surtout sur une page d'arrivée de lien partagé) */}
+          <div className="mb-5 flex flex-wrap items-start gap-4 sm:flex-nowrap">
             <FrameSVG frame={profile.activeFrame ? FRAMES[profile.activeFrame] : null} size={72}>
               <div className="flex h-18 w-18 items-center justify-center overflow-hidden rounded-full text-3xl"
                 style={{background:GRADIENT_PRIMARY, width:72, height:72}}>
@@ -237,7 +238,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
               </div>
               <div className="text-xs text-slate-500 mb-1">@{username}</div>
               {profile.bio && <div className="text-xs italic text-slate-400 mb-2">{profile.bio}</div>}
-              <div className="flex items-center gap-4 text-[11px]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
                 <button onClick={()=>canView && setFollowListMode("followers")} disabled={!canView}
                   className={`transition ${canView ? "hover:opacity-75" : "cursor-default"}`}>
                   <span className="font-black text-slate-100">{followerCount}</span> <span className="text-slate-500">{t.followers}</span>
@@ -246,12 +247,13 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                   className={`transition ${canView ? "hover:opacity-75" : "cursor-default"}`}>
                   <span className="font-black text-slate-100">{followingCount}</span> <span className="text-slate-500">{t.following}</span>
                 </button>
+                <ShareButton path={linkPath.user(username)} title={profile.name||username} style={{ fontSize: 11, whiteSpace: "nowrap" }} />
               </div>
             </div>
             {!isOwnProfile && (
-              <div className="flex shrink-0 items-start gap-1.5">
+              <div className="flex w-full shrink-0 items-start gap-1.5 sm:w-auto">
                 {!isBlocked && (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-1 flex-wrap gap-2 sm:flex-none sm:flex-col">
                     <button onClick={handleFollow} disabled={followLoading}
                       className="rounded-full px-4 py-2 text-[13px] font-bold transition"
                       style={{border:isFollowing?"1px solid rgba(var(--fg-rgb),0.15)":"none",

@@ -1,3 +1,4 @@
+/* global __APP_COMMIT__ */
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
@@ -6,9 +7,16 @@ import { isDesktopApp } from "./utils/streamingLinks.js";
 import { captureInstallPrompt } from "./utils/installPrompt.js";
 import { DesktopWindowControls } from "./components/DesktopWindowControls.jsx";
 import { applyPalette, applyThemeColor, readStoredPalette } from "./constants/palettes.js";
+import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
+import { initErrorReporting } from "./utils/errorReporter.js";
+import { SUPABASE_URL, SUPABASE_ANON } from "./api/supabase.js";
 
 // Avant le rendu : Chrome peut proposer l'installation dès le chargement de la page
 captureInstallPrompt();
+
+// Rapport d'erreurs : ce qui plante chez les visiteurs arrive dans la table client_errors de Supabase (src/utils/errorReporter.js,
+// supabase/client_errors_schema.sql). Sans la table, l'envoi échoue en silence et l'appli n'en sait rien.
+initErrorReporting({ url: SUPABASE_URL, key: SUPABASE_ANON, version: __APP_COMMIT__, platform: () => (isDesktopApp() ? "desktop" : "web") });
 
 // ─── Palette de couleurs choisie dans les Paramètres (site, APK et appli de bureau) ─
 // Posée avant le premier rendu : pas de flash aux couleurs d'origine.
@@ -48,7 +56,10 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <AniMoodApp />
+    {/* Page de secours : si quelque chose plante en dehors des écrans protégés, un message clair à la place d'une page blanche */}
+    <ErrorBoundary variant="page">
+      <AniMoodApp />
+    </ErrorBoundary>
     <DesktopWindowControls />
   </React.StrictMode>
 );

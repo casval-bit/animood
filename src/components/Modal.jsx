@@ -1,13 +1,51 @@
 import { useState, useEffect } from "react";
 import { useModalBack } from "../hooks/useModalBack.js";
 import { useSound } from "../context/SoundContext.jsx";
-import { overlayProps } from "../utils/desktopWindow.js";
+import { overlayProps, titleBarProps } from "../utils/desktopWindow.js";
+import { ErrorBoundary } from "./ErrorBoundary.jsx";
+import { useLanding } from "../utils/landing.js";
+import { useLang } from "../context/useLang.js";
+import { LANDING_I18N } from "../constants/landingI18n.js";
+import { GRADIENT_TEXT } from "../constants/theme.js";
+import { GradientButton } from "./ui.jsx";
+
+// Le contenu d'une fenêtre est évalué ICI, à l'intérieur de la zone protégée : si une fenêtre plante, elle montre une page de secours
+// (Fermer / Réessayer) dans son propre cadre, au lieu d'emporter toute l'appli (components/ErrorBoundary.jsx).
+function Content({ body, close, closeNow }) {
+  return typeof body === "function" ? body(close, closeNow) : body;
+}
+
+// Barre du haut de la « page d'arrivée » d'un lien partagé (utils/landing.js) : le nom du site, et le bouton qui mène à l'appli (il ferme la page)
+function LandingBar({ onOpen }) {
+  const { lang } = useLang();
+  const t = LANDING_I18N[lang] || LANDING_I18N.fr;
+  return (
+    <div
+      {...titleBarProps()}
+      onClick={e => e.stopPropagation()}
+      className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6"
+      style={{ background: "var(--page-bar, rgba(var(--ac-0a0714),0.9))", backdropFilter: "blur(12px)", borderBottom: "1px solid rgba(var(--fg-rgb),0.06)" }}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <img src="/logo-mark.png" alt="" className="h-7 w-7 shrink-0 rounded-lg object-cover" />
+        <span className={`text-[15px] font-black ${GRADIENT_TEXT}`}>AniMood</span>
+        <span className="hidden truncate text-[11px] text-slate-500 md:inline">{t.tagline}</span>
+      </div>
+      <GradientButton onClick={onOpen} className="shrink-0 px-4 py-2 text-[13px]">{t.open} →</GradientButton>
+    </div>
+  );
+}
 
 export function Modal({ onClose, children, maxWidth = "max-w-lg", bodyClassName = "", url }) {
   const [visible, setVisible] = useState(false);
   const [closing, setClosing] = useState(false);
   const { playSound } = useSound();
   useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
+
+  // « Page d'arrivée » (utils/landing.js) : la PREMIÈRE fenêtre à adresse partagée ouverte par un lien s'affiche comme une page entière, pas comme
+  // une fenêtre posée sur l'accueil flouté. Décidé une seule fois, à l'ouverture ; les fenêtres ouvertes ensuite ou par-dessus restent des fenêtres.
+  const landingOn = useLanding();
+  const [asPage] = useState(() => landingOn && !!url && !document.querySelector("[data-landing-page]"));
 
   // Pushes a history entry on mount so the browser/device back button
   // closes this modal instead of navigating away from the page underneath.
@@ -22,19 +60,32 @@ export function Modal({ onClose, children, maxWidth = "max-w-lg", bodyClassName 
     requestClose();
   };
 
+  const card = (
+    <div
+      onClick={e => e.stopPropagation()}
+      className={`${asPage ? "max-h-[calc(100vh-88px)]" : "max-h-[88vh]"} w-full ${maxWidth} overflow-y-auto rounded-[22px] border border-white/9 backdrop-blur-xl transition-all duration-200 ${visible ? "translate-y-0 scale-100 opacity-100" : "translate-y-4 scale-95 opacity-0"} ${bodyClassName}`}
+      style={{ background: "var(--surface-1-strong)", boxShadow: "var(--shadow-modal)" }}
+    >
+      <ErrorBoundary variant="modal" onClose={close}>
+        <Content body={children} close={close} />
+      </ErrorBoundary>
+    </div>
+  );
+
   return (
     <div
       {...overlayProps()}
+      {...(asPage ? { "data-landing-page": "" } : {})}
       onClick={close}
-      className={`fixed inset-0 z-300 flex items-center justify-center p-4 transition-all duration-200 ${visible ? "bg-black/75 backdrop-blur-sm" : "bg-black/0"}`}
+      className={`fixed inset-0 z-300 ${asPage ? "flex flex-col" : `flex items-center justify-center p-4 transition-all duration-200 ${visible ? "bg-black/75 backdrop-blur-sm" : "bg-black/0"}`}`}
+      style={asPage ? { background: "var(--page-bg, #0f0a1e)" } : undefined}   // page d'arrivée : fond plein, l'accueil ne transparaît pas
     >
-      <div
-        onClick={e => e.stopPropagation()}
-        className={`max-h-[88vh] w-full ${maxWidth} overflow-y-auto rounded-[22px] border border-white/9 backdrop-blur-xl transition-all duration-200 ${visible ? "translate-y-0 scale-100 opacity-100" : "translate-y-4 scale-95 opacity-0"} ${bodyClassName}`}
-        style={{ background: "var(--surface-1-strong)", boxShadow: "var(--shadow-modal)" }}
-      >
-        {typeof children === "function" ? children(close) : children}
-      </div>
+      {asPage ? (
+        <>
+          <LandingBar onOpen={close} />
+          <div className="flex min-h-0 flex-1 items-center justify-center p-3 sm:p-4">{card}</div>
+        </>
+      ) : card}
     </div>
   );
 }
@@ -123,7 +174,9 @@ export function GameModal({ onClose, children, title, subtitle, maxWidth = "920p
 
         {/* Content */}
         <div style={{flex:1,minHeight:0,overflowY: fullHeight ? "hidden" : "auto",display:"flex",flexDirection:"column"}}>
-          {typeof children === "function" ? children(close, closeNow) : children}
+          <ErrorBoundary variant="modal" onClose={closeNow}>
+            <Content body={children} close={close} closeNow={closeNow} />
+          </ErrorBoundary>
         </div>
       </div>
     </div>

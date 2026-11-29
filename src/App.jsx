@@ -23,7 +23,9 @@ import { GuestSignInCard } from "./components/GuestGate.jsx";
 import { useGuestT } from "./hooks/useGuestT.js";
 import { Modal } from "./components/Modal.jsx";
 import { sb } from "./api/supabase.js";
-import { parseRoute, linkPath } from "./utils/shareLinks.js";
+import { parseRoute, linkPath, SITE_TITLE } from "./utils/shareLinks.js";
+import { startLanding, endLanding } from "./utils/landing.js";
+import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 
 // ── Découpage par page ───────────────────────────────────────────────────────────────────────────────────
 // Chaque vue lourde est un fichier JS à part, chargé au moment où on en a besoin (le visiteur non connecté ne télécharge
@@ -884,14 +886,28 @@ function Shell() {
     if(!linkRoute || !appReady || linkOpened.current) return;
     linkOpened.current = true;
     window.history.replaceState(window.history.state, "", "/");
+    startLanding();   // le contenu du lien s'affiche comme une page d'arrivée (utils/landing.js) jusqu'à sa fermeture
     const { type, id } = linkRoute;
     if(type === "anime") setDetailAnime({ mal_id: id, seedData: null }); // eslint-disable-line react-hooks/set-state-in-effect
     else if(type === "post") setLinkPostId(id);
     else if(type === "user") { if(guest) setLinkUserLocked(id); else setOpenUser(id); }
     else if(type === "thread") {
-      sb.query(`forum_threads?id=eq.${id}&select=*&limit=1`).then(rows => { if(rows?.[0]) setLinkThread(rows[0]); }).catch(() => {});
+      sb.query(`forum_threads?id=eq.${id}&select=*&limit=1`)
+        .then(rows => { if(rows?.[0]) setLinkThread(rows[0]); else endLanding(); })   // sujet introuvable : rien à afficher, pas de page d'arrivée
+        .catch(() => endLanding());
     }
   }, [linkRoute, appReady, guest]);
+
+  // Fin de la page d'arrivée : dès qu'aucune fenêtre n'est plus ouverte, l'appli reprend sa forme (et le titre de l'onglet, celui de l'accueil)
+  const anyLinkModal = !!(detailAnime || openUser || linkThread || linkPostId || linkUserLocked);
+  const hadLinkModal = useRef(false);
+  useEffect(() => {
+    if(anyLinkModal) { hadLinkModal.current = true; return; }
+    if(!hadLinkModal.current) return;
+    hadLinkModal.current = false;
+    endLanding();
+    document.title = SITE_TITLE;
+  }, [anyLinkModal]);
 
   const changeTab = (tab) => {
     if (tab === activeTab) return;
@@ -961,39 +977,53 @@ function Shell() {
         {/* Feed and Profile stay mounted for cross-sync */}
         <Suspense fallback={null}>
           <div style={{display: activeTab==="feed" ? "block" : "none"}}>
-            <FeedView onOpenUser={openUserFn} onOpenDetail={openDetail}/>
+            <ErrorBoundary variant="view"><FeedView onOpenUser={openUserFn} onOpenDetail={openDetail}/></ErrorBoundary>
           </div>
           {!guest && (
             <div style={{display: activeTab==="profile" ? "block" : "none"}}>
-              <ProfileView onOpenDetail={openDetail} onOpenSettings={(cat) => { setSettingsCat(typeof cat === "string" ? cat : null); setShowSettings(true); }} onOpenUser={setOpenUser} />
+              <ErrorBoundary variant="view">
+                <ProfileView onOpenDetail={openDetail} onOpenSettings={(cat) => { setSettingsCat(typeof cat === "string" ? cat : null); setShowSettings(true); }} onOpenUser={setOpenUser} />
+              </ErrorBoundary>
             </div>
           )}
         </Suspense>
         {/* Other pages unmount when hidden — no sync needed */}
         {locked ? <GuestLockedView tab={activeTab} /> : (
           <Suspense fallback={<div className="py-24"><Spinner /></div>}>
-            {pages[activeTab]}
+            <ErrorBoundary variant="view" resetKey={activeTab}>{pages[activeTab]}</ErrorBoundary>
           </Suspense>
         )}
       </main>
       <Footer onOpenPage={(p) => { if(p==="legal"||p==="privacy") setLegalPage(p); else setActivePage(p); }}/>
       <Suspense fallback={null}>
-        {!guest && <ChatBubble hidden={activeTab === "messages"} />}
+        {!guest && <ErrorBoundary variant="silent"><ChatBubble hidden={activeTab === "messages"} /></ErrorBoundary>}
 
-        {showSettings && <SettingsView initialCategory={settingsCat} onClose={() => setShowSettings(false)} />}
+        {showSettings && (
+          <ErrorBoundary variant="modal" overlay onClose={() => setShowSettings(false)}>
+            <SettingsView initialCategory={settingsCat} onClose={() => setShowSettings(false)} />
+          </ErrorBoundary>
+        )}
 
-        {showAwards && <AwardsHub onClose={() => setShowAwards(false)} />}
+        {showAwards && (
+          <ErrorBoundary variant="modal" overlay onClose={() => setShowAwards(false)}>
+            <AwardsHub onClose={() => setShowAwards(false)} />
+          </ErrorBoundary>
+        )}
 
-        <QuickCardHost onOpenDetail={openDetail} />
+        <ErrorBoundary variant="silent">
+          <QuickCardHost onOpenDetail={openDetail} />
+        </ErrorBoundary>
 
         {detailAnime && (
-          <AnimeDetailModal
-            malId={detailAnime.mal_id}
-            seedData={detailAnime.seedData}
-            onClose={closeDetail}
-            onOpenDetail={openDetail}
-            onOpenUser={openUserFn}
-          />
+          <ErrorBoundary variant="modal" overlay onClose={closeDetail} resetKey={detailAnime.mal_id}>
+            <AnimeDetailModal
+              malId={detailAnime.mal_id}
+              seedData={detailAnime.seedData}
+              onClose={closeDetail}
+              onOpenDetail={openDetail}
+              onOpenUser={openUserFn}
+            />
+          </ErrorBoundary>
         )}
       </Suspense>
 
@@ -1007,12 +1037,16 @@ function Shell() {
 
       {linkThread && (
         <Suspense fallback={null}>
-          <ThreadModal thread={linkThread} username={myUsername} onClose={() => setLinkThread(null)} onOpenUser={openUserFn} />
+          <ErrorBoundary variant="modal" overlay onClose={() => setLinkThread(null)}>
+            <ThreadModal thread={linkThread} username={myUsername} onClose={() => setLinkThread(null)} onOpenUser={openUserFn} />
+          </ErrorBoundary>
         </Suspense>
       )}
       {linkPostId && (
         <Suspense fallback={null}>
-          <PostLinkModal postId={linkPostId} onClose={() => setLinkPostId(null)} onOpenUser={openUserFn} />
+          <ErrorBoundary variant="modal" overlay onClose={() => setLinkPostId(null)}>
+            <PostLinkModal postId={linkPostId} onClose={() => setLinkPostId(null)} onOpenUser={openUserFn} />
+          </ErrorBoundary>
         </Suspense>
       )}
       {linkUserLocked && guest && (
@@ -1026,7 +1060,9 @@ function Shell() {
 
       {openUser && !guest && (
         <Suspense fallback={null}>
-          <UserProfileModal username={openUser} onClose={() => setOpenUser(null)} onOpenDetail={openDetail} onOpenUser={setOpenUser} />
+          <ErrorBoundary variant="modal" overlay onClose={() => setOpenUser(null)} resetKey={openUser}>
+            <UserProfileModal username={openUser} onClose={() => setOpenUser(null)} onOpenDetail={openDetail} onOpenUser={setOpenUser} />
+          </ErrorBoundary>
         </Suspense>
       )}
       <DesktopUpdateBanner />

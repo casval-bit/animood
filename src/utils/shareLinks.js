@@ -4,7 +4,12 @@
 // (titre, description, image) propre au contenu, pour Discord, WhatsApp, X…
 
 // Adresse publique du site : les liens copiés depuis l'appli de bureau ou l'ancienne adresse vercel.app pointent ici
-export const SITE_URL = import.meta.env.DEV ? window.location.origin : "https://animood.me";
+// (« ?. » et « typeof window » : ce fichier est aussi lu par les tests, qui tournent dans Node, sans navigateur)
+export const SITE_URL = import.meta.env?.DEV && typeof window !== "undefined" ? window.location.origin : "https://animood.me";
+
+// Titre de l'onglet quand aucun contenu n'est ouvert : le même que dans index.html (vérifié par tests/shareLinks.test.mjs).
+// L'adresse d'un lien partagé arrive avec le titre du contenu (api/share.js) : on remet celui-ci quand la page d'arrivée se ferme.
+export const SITE_TITLE = "AniMood — Trouve l'animé qui correspond à ton humeur";
 
 export const linkPath = {
   anime: (id)       => `/anime/${id}`,

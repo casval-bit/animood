@@ -45,6 +45,7 @@ test("index.css : fenêtre = plus de zone de déplacement sous elle ; barre de t
 // Calques « fixed » dont le z-index (≥ 300) est au-dessus de l'en-tête (200) : ils le recouvrent, mais sa zone de déplacement reste active en dessous.
 const OVERLAYS = {                               // fenêtres : leur racine doit porter {...overlayProps()}
   "components/Modal.jsx": 2,                     // Modal + GameModal (fiches anime, salons de jeu, fenêtres…)
+  "components/ErrorBoundary.jsx": 1,            // page de secours d'une fenêtre qui plante en entier (cadre plein écran)
   "views/SettingsView.jsx": 1,
   "App.jsx": 1,                                  // PageWrapper : À propos, FAQ, Contact, Catégories & Moods, Modération, mentions légales, confidentialité
   "components/CustomPlatformsModal.jsx": 1,
