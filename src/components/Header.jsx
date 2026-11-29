@@ -210,53 +210,11 @@ function DesktopNotificationBell({ onChangeTab, onJoinGame }) {
   );
 }
 
-// ── WindowControls ─────────────────────────────────────────────────────────────
-function WindowControls() {
-  if (!isDesktopApp() || window.animood?.platform === "darwin") return null;
-  const [hovered, setHovered] = useState(null);
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4, paddingLeft: 8, WebkitAppRegion: "no-drag" }}>
-      <button onMouseEnter={() => setHovered("min")} onMouseLeave={() => setHovered(null)}
-        onClick={() => window.animood?.minimize()} title="Réduire"
-        style={{ width: 28, height: 28, borderRadius: 8, border: "none", cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          background: hovered === "min" ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)",
-          color: "rgba(148,163,184,0.7)", transition: "all 0.15s" }}>
-        <svg width="10" height="10" viewBox="0 0 10 10">
-          <rect x="1" y="4.5" width="8" height="1" fill="currentColor" rx="0.5"/>
-        </svg>
-      </button>
-      <button onMouseEnter={() => setHovered("max")} onMouseLeave={() => setHovered(null)}
-        onClick={() => window.animood?.maximize()} title="Agrandir"
-        style={{ width: 28, height: 28, borderRadius: 8, border: "none", cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          background: hovered === "max" ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)",
-          color: "rgba(148,163,184,0.7)", transition: "all 0.15s" }}>
-        <svg width="10" height="10" viewBox="0 0 10 10">
-          <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1.2" rx="1.2"/>
-        </svg>
-      </button>
-      <button onMouseEnter={() => setHovered("close")} onMouseLeave={() => setHovered(null)}
-        onClick={() => window.animood?.close()} title="Fermer"
-        style={{ width: 28, height: 28, borderRadius: 8, border: "none", cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          background: hovered === "close" ? "rgba(239,68,68,0.7)" : "rgba(255,255,255,0.04)",
-          color: hovered === "close" ? "#fff" : "rgba(148,163,184,0.7)",
-          transition: "all 0.15s" }}>
-        <svg width="10" height="10" viewBox="0 0 10 10">
-          <line x1="2" y1="2" x2="8" y2="8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-          <line x1="8" y1="2" x2="2" y2="8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-        </svg>
-      </button>
-    </div>
-  );
-}
-
 // ── AmbientOrbs — réactives à l'onglet actif ─────────────────────────────────
 function AmbientOrbs({ activeTab }) {
   const aura = getAura(activeTab);
   const [cur, setCur] = useState(aura);
-  const [transitioning, setTransitioning] = useState(false);
+  const [, setTransitioning] = useState(false);
 
   useEffect(() => {
     setTransitioning(true);
@@ -400,7 +358,7 @@ function TabIcon({ id, size = 19 }) {
 }
 
 // ── Séparateur orné entre deux onglets ────────────────────────────────────────
-function TabDivider({ color }) {
+function TabDivider() {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, width: 14, flexShrink: 0 }}>
       <span style={{ width: 1, height: 14, background: "linear-gradient(180deg, transparent, rgba(255,255,255,.14))" }} />
@@ -652,20 +610,12 @@ function WebNotificationBell({ onChangeTab, onJoinGame }) {
 }
 
 function WebHeader({ activeTab, onChangeTab, onJoinGame, onOpenSettings, onOpenDownload }) {
-  const { me, session, unreadPeers, guest, leaveGuest } = useApp();
+  const { me, unreadPeers, guest, leaveGuest } = useApp();
   const { lang } = useLang();
   const t = HEADER_I18N[lang] || HEADER_I18N.fr;
   const gt = useGuestT();
   const TABS = getWebTabs(t);
   const unreadCount = unreadPeers?.size || 0;
-
-  // Custom Cloudinary avatar > Google OAuth > emoji
-  const avatarSrc = me.avatar?.startsWith?.("https://res.cloudinary.com")
-    ? me.avatar
-    : me.avatar?.startsWith?.("http")
-    ? me.avatar
-    : session?.user?.user_metadata?.avatar_url
-    || null;
 
   return (
     <div className="sticky top-0 z-50 px-3 pt-3 sm:px-4">

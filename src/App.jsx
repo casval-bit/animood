@@ -411,7 +411,6 @@ function Section({ title, children }) {
 
 
 function CategoriesPage({ onClose }) {
-  const { lang } = useLang();
   return (
     <PageWrapper title="Catégories & Moods" onClose={onClose}>
       <p style={{fontSize:12,color:"var(--text-4)",marginBottom:20,lineHeight:1.7}}>

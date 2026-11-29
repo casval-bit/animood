@@ -140,7 +140,7 @@ export function titleToSlug(title = "") {
     .replace(/[−–—]/g, " ")
     .replace(/[～~]/g, " ")
     .replace(/[!！?？]/g, "")
-    .replace(/[.,;'"''""\[\](){}]/g, "")
+    .replace(/[.,;'"''""[\](){}]/g, "")
     .replace(/&/g, "and")
     .replace(/[^a-z0-9\s]/g, " ")    // non-latin → espace
     .replace(/\s+/g, "-")

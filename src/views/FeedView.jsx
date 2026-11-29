@@ -3,7 +3,6 @@ import { useApp } from "../context/useApp.js";
 import { sb, posts as postsApi, comments as commentsApi, follows } from "../api/supabase.js";
 import { dispatchPostEvent, addPostEventListener } from "../utils/postEvents.js";
 import { uploadToCloudinary } from "../api/cloudinary.js";
-import { jikan } from "../api/jikan.js";
 import { MentionText, useMentionAutocomplete, MentionSuggestions } from "../components/Mentions.jsx";
 import { useLang } from "../context/useLang.js";
 import { FEED_I18N } from "../constants/feedI18n.js";
@@ -78,7 +77,7 @@ function AnimeSearchPicker({ onSelect, onClose }) {
         const { sb: sbClient } = await import("../api/supabase.js");
         const rows = await sbClient.query(`anime_cache?title=ilike.*${encodeURIComponent(val)}*&order=score.desc.nullslast&limit=8&select=mal_id,title,image_url,year,genres,aired_from`);
         setResults((rows||[]).map(r => ({...r, aired_month: r.aired_from ? new Date(r.aired_from).getMonth()+1 : null})));
-      } catch {}
+      } catch { /* ignore */ }
     }, 350);
   };
   return (
@@ -345,7 +344,7 @@ function CommentSection({ postId, myUsername, profileCache, onOpenUser, onCommen
       setCommentList(p => [...(p||[]), res?.[0]||c]);
       setNewComment("");
       onCommentAdded?.();
-    } catch {}
+    } catch { /* ignore */ }
     setPosting(false);
   };
   const toggleLike = async (id) => {
@@ -655,7 +654,7 @@ export function PostLinkModal({ postId, onClose, onOpenUser }) {
     try {
       const rows = await sb.query(`profiles?username=in.(${missing.map(u=>encodeURIComponent(u)).join(",")})&select=username,name,avatar,avatar_base64`);
       if(rows?.length) setProfileCache(p => ({...p, ...Object.fromEntries(rows.map(r => [r.username, r]))}));
-    } catch {}
+    } catch { /* ignore */ }
   };
   useEffect(() => {
     let cancelled = false;
@@ -693,7 +692,7 @@ export function PostLinkModal({ postId, onClose, onOpenUser }) {
 }
 // ─── FEED VIEW ────────────────────────────────────────────────────────────────
 export function FeedView({ onOpenDetail, onOpenUser }) {
-  const { me, myUsername, blockedUsers, guest } = useApp();
+  const { myUsername, blockedUsers, guest } = useApp();
   const { lang } = useLang();
   const t = FEED_I18N[lang] || FEED_I18N.fr;
   const gt = useGuestT();
@@ -722,7 +721,7 @@ export function FeedView({ onOpenDetail, onOpenUser }) {
         rows.forEach(r => { newCache[r.username] = r; });
         setProfileCache(p => ({...p, ...newCache}));
       }
-    } catch {}
+    } catch { /* ignore */ }
   };
   const loadFeed = async (reset=false) => {
     setLoading(true);

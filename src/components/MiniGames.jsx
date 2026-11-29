@@ -84,12 +84,12 @@ function CellResult({ label, status, hint }) {
 }
 
 // ─── GAME 1 — Wordle Animé ─────────────────────────────────────────────────
-export function WordleGame({ onClose }) {
+export function WordleGame() {
   const { lang } = useLang();
   const t = (MINI_GAMES_I18N[lang] || MINI_GAMES_I18N.fr).wordle;
   const { myUsername } = useApp();
   const MAX_TRIES = 10;
-  const [pool, setPool]         = useState([]);
+  const [, setPool]            = useState([]);
   const [target, setTarget]     = useState(null);
   const [targetMoods, setTargetMoods] = useState(null);
   const [query, setQuery]       = useState("");
@@ -140,7 +140,7 @@ export function WordleGame({ onClose }) {
       try {
         const rows = await sb.query(`anime_cache?title=ilike.*${encodeURIComponent(q)}*&type=eq.TV&order=score.desc.nullslast&limit=8&select=mal_id,title,year,studios,genres,source,score,scored_by,image_url`);
         setSuggestions(rows||[]);
-      } catch {}
+      } catch { /* ignore */ }
     }, 300);
   };
 
@@ -159,7 +159,7 @@ export function WordleGame({ onClose }) {
     try {
       const r = await sb.query(`mood_pts_v4?mal_id=eq.${anime.mal_id}&limit=1`);
       guessMoods = r?.[0] || null;
-    } catch {}
+    } catch { /* ignore */ }
 
     const tMoodRanks = getMoodRank(targetMoods);
     const gMoodRanks = getMoodRank(guessMoods);
@@ -407,12 +407,12 @@ function PixelatedImage({ src, pixelSize }) {
     style={{borderRadius:12,display:"block",margin:"0 auto",maxWidth:"100%"}}/>;
 }
 
-export function PosterGame({ onClose }) {
+export function PosterGame() {
   const { lang } = useLang();
   const t = (MINI_GAMES_I18N[lang] || MINI_GAMES_I18N.fr).poster;
   const { myUsername } = useApp();
   const MAX_TRIES = 8;
-  const [pool, setPool]       = useState([]);
+  const [, setPool]          = useState([]);
   const [target, setTarget]   = useState(null);
   const [query, setQuery]     = useState("");
   const [suggestions, setSuggestions] = useState([]);
@@ -436,7 +436,7 @@ export function PosterGame({ onClose }) {
         setPool(rows||[]);
         // Game 2 uses dayOffset=1 so it's a different anime than game 1
         setTarget(pickAnimeOfDay(rows||[], 1));
-      } catch {}
+      } catch { /* ignore */ }
       setLoading(false);
     })();
   }, []);
@@ -453,7 +453,7 @@ export function PosterGame({ onClose }) {
       try {
         const rows = await sb.query(`anime_cache?title=ilike.*${encodeURIComponent(q)}*&type=eq.TV&order=score.desc.nullslast&limit=8&select=mal_id,title,year,studios,image_url`);
         setSuggestions(rows||[]);
-      } catch {}
+      } catch { /* ignore */ }
     }, 300);
   };
 
@@ -605,7 +605,7 @@ async function loadOpeningsPool(difficulty) {
   return withStats.filter(o => (o.communityDifficulty || o.difficulty) === difficulty);
 }
 
-export function OpQuizGame({ onClose }) {
+export function OpQuizGame() {
   const { lang } = useLang();
   const t = (MINI_GAMES_I18N[lang] || MINI_GAMES_I18N.fr).opquiz;
   const { myUsername } = useApp();
@@ -718,7 +718,7 @@ export function OpQuizGame({ onClose }) {
         const enc = encodeURIComponent(q);
         const rows = await sb.query(`anime_cache?or=(title.ilike.*${enc}*,title_en.ilike.*${enc}*)&order=score.desc.nullslast&limit=8&select=mal_id,title,title_en,year,image_url`);
         setSuggestions(rows||[]);
-      } catch {}
+      } catch { /* ignore */ }
     }, 300);
   };
 
@@ -733,7 +733,7 @@ export function OpQuizGame({ onClose }) {
     try {
       const rows = await sb.query(`anime_cache?mal_id=eq.${current.mal_id}&select=image_url&limit=1`);
       targetImage = rows?.[0]?.image_url || null;
-    } catch {}
+    } catch { /* ignore */ }
     setRevealed({ correct, targetImage, seenBefore, priorRate });
     setQuery(""); setSuggestions([]);
     const newResults = [...results, { correct }];

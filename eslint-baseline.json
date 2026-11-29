@@ -1,44 +1,18 @@
 {
-  "scripts/animood_sync.mjs": {
-    "(sans règle)": 1
-  },
-  "server/imageProxy.js": {
-    "no-undef": 1
-  },
-  "src/App.jsx": {
-    "no-unused-vars": 1
-  },
-  "src/api/jikan.js": {
-    "preserve-caught-error": 1
-  },
-  "src/api/moods.js": {
-    "no-empty": 5
-  },
-  "src/api/supabase.js": {
-    "no-empty": 4,
-    "no-unused-vars": 2
-  },
   "src/badges/badges.jsx": {
     "react-refresh/only-export-components": 5
   },
   "src/components/AnimeDetailModal.jsx": {
-    "no-empty": 3,
     "react-hooks/exhaustive-deps": 1,
     "react-hooks/set-state-in-effect": 1
   },
   "src/components/ChatBubble.jsx": {
-    "no-empty": 1,
     "react-hooks/set-state-in-effect": 2
   },
   "src/components/DesktopAnimeSearch.jsx": {
-    "no-useless-assignment": 1,
     "react-hooks/set-state-in-effect": 1
   },
-  "src/components/FavoriteSearchModal.jsx": {
-    "no-empty": 1
-  },
   "src/components/FollowListModal.jsx": {
-    "no-empty": 1,
     "react-hooks/set-state-in-effect": 1
   },
   "src/components/ForumExplorer.jsx": {
@@ -49,8 +23,6 @@
     "react-refresh/only-export-components": 1
   },
   "src/components/Header.jsx": {
-    "no-unused-vars": 4,
-    "react-hooks/rules-of-hooks": 1,
     "react-hooks/set-state-in-effect": 1
   },
   "src/components/Mentions.jsx": {
@@ -58,8 +30,6 @@
     "react-refresh/only-export-components": 1
   },
   "src/components/MiniGames.jsx": {
-    "no-empty": 6,
-    "no-unused-vars": 5,
     "react-hooks/exhaustive-deps": 4,
     "react-hooks/immutability": 1,
     "react-hooks/purity": 1,
@@ -78,49 +48,22 @@
     "react-hooks/set-state-in-effect": 1
   },
   "src/context/SoundContext.jsx": {
-    "no-empty": 1,
     "react-refresh/only-export-components": 2
-  },
-  "src/frames/framesDesktopArt.js": {
-    "no-unused-vars": 4
   },
   "src/hooks/useModalBack.js": {
     "react-hooks/refs": 1
   },
-  "src/utils/opquizStats.js": {
-    "no-empty": 1
-  },
-  "src/utils/streamingLinks.js": {
-    "no-useless-escape": 1
-  },
   "src/views/FeedView.jsx": {
-    "no-empty": 4,
-    "no-unused-vars": 2,
     "react-hooks/set-state-in-effect": 2
   },
   "src/views/ForumView.jsx": {
-    "no-empty": 1,
-    "no-unused-vars": 3,
     "react-hooks/purity": 1
   },
-  "src/views/MessagesView.jsx": {
-    "no-empty": 1
-  },
-  "src/views/MoodboardView.jsx": {
-    "no-empty": 1
-  },
   "src/views/ProfileView.jsx": {
-    "no-empty": 14,
-    "no-unused-vars": 5,
-    "react-hooks/exhaustive-deps": 3,
-    "react-hooks/set-state-in-effect": 5
+    "react-hooks/exhaustive-deps": 2,
+    "react-hooks/set-state-in-effect": 4
   },
   "src/views/SettingsView.jsx": {
-    "no-empty": 2,
     "react-hooks/exhaustive-deps": 2
-  },
-  "src/views/UserProfileModal.jsx": {
-    "no-empty": 2,
-    "no-unused-vars": 1
   }
 }

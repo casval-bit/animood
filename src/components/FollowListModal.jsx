@@ -32,7 +32,7 @@ export function FollowListModal({ username, mode, onClose, onOpenUser }) {
           const cache = {};
           (rows||[]).forEach(r => { cache[r.username] = r; });
           setProfiles(cache);
-        } catch {}
+        } catch { /* ignore */ }
       }
     }).finally(() => { if(!cancelled) setLoading(false); });
     return () => { cancelled = true; };

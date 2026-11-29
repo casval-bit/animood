@@ -28,7 +28,7 @@ function WebFavoriteSearchModal({ onSelect, onClose }) {
     if(!val.trim()) { setResults([]); return; }
     setLoading(true);
     try { const d = await jikan.searchAnime({ q: val, limit: 8, order_by:"score", sort:"desc" }); setResults(d.data||[]); }
-    catch {}
+    catch { /* ignore */ }
     setLoading(false);
   };
 

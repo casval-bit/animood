@@ -184,7 +184,7 @@ export function SettingsView({ onClose, initialCategory = null }) {
           try {
             const rows = await sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=genres`);
             (rows||[]).forEach(r => { (r.genres||[]).forEach(g => { const n=g.name||g; genreCounts[n]=(genreCounts[n]||0)+1; }); });
-          } catch {}
+          } catch { /* ignore */ }
         }
         const unlocked = [
           ...getUnlockedFrames({ watchedCount:me.watched.length, genreCounts, followerCount:(followerRows||[]).length, userVotes:voteRows||[], gamePoints }),
@@ -223,7 +223,7 @@ export function SettingsView({ onClose, initialCategory = null }) {
           try {
             const rows = await sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=genres`);
             (rows||[]).forEach(r => { (r.genres||[]).forEach(g => { const n=g.name||g; genreCounts[n]=(genreCounts[n]||0)+1; }); });
-          } catch {}
+          } catch { /* ignore */ }
         }
         const unlocked = getUnlockedBadges({
           watchedCount: me.watched.length,

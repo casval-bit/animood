@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { fetchNewAnime, fetchUpcomingAnime, supabaseRowToAnime } from "../api/jikan.js";
+import { fetchNewAnime, supabaseRowToAnime } from "../api/jikan.js";
 import { fetchAiredDates } from "../api/anilist.js";
 import { sb, follows } from "../api/supabase.js";
 import { topMoods } from "../api/moods.js";
@@ -28,7 +28,6 @@ import { useGuestT } from "../hooks/useGuestT.js";
 import { topFavorites } from "../utils/favoriteTally.js";
 
 const FALLBACK_IMG = "https://placehold.co/64x92/1a1a2e/818cf8?text=?";
-const TYPE_EMOJI = { TV:"📺", Movie:"🎬", OVA:"💿", ONA:"🌐", Special:"✨" };
 // Rows shown per section before the "Voir plus" toggle.
 const SECTION_PREVIEW = 8;
 const DISCUSSIONS_PREVIEW = 6;
@@ -186,7 +185,7 @@ function ThreadRow({ anime, onClick, metaLabel, trailerLink, convLink, statOverr
 // ─── One category = banner header + list of rows, à la forum sub-section ──────
 // `maxVisible` trims long lists (e.g. "Nouveaux animes") behind a "Voir plus" toggle
 // so obscure/low-interest entries don't dominate the page by default.
-function ForumCategory({ emoji, title, subtitle, items, onOpenDetail, metaLabel, trailerLink, convLink, statOverride, dominantMoods, maxVisible, t, compact = false }) {
+function ForumCategory({ title, subtitle, items, onOpenDetail, metaLabel, trailerLink, convLink, statOverride, dominantMoods, maxVisible, t, compact = false }) {
   const [expanded, setExpanded] = useState(false);
   if(!items.length) return null;
   const visible = maxVisible && !expanded ? items.slice(0, maxVisible) : items;
@@ -906,7 +905,7 @@ export function ForumView({ onOpenDetail, onOpenUser, onOpenAwards, pendingJoinG
             profs.forEach(p => { cache[p.username] = p; });
             setProfileCache(cache);
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
     }).finally(() => { if(!cancelled) setThreadsLoaded(true); });
     return () => { cancelled = true; };

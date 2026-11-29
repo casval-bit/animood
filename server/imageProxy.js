@@ -6,6 +6,7 @@
 // Sécurité : seulement https, seulement les hébergeurs d'affiches ci-dessous, une seule redirection (vers un hébergeur autorisé),
 // 3 Mo au maximum, uniquement des réponses « image/… ».
 
+/* global Buffer */
 const ALLOWED_HOSTS = [/(^|\.)myanimelist\.net$/i, /(^|\.)anilist\.co$/i, /(^|\.)anili\.st$/i, /(^|\.)kitsu\.(io|app)$/i];
 export const MAX_IMAGE_BYTES = 3_000_000;
 

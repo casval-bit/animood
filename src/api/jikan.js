@@ -49,7 +49,7 @@ async function fetchWithTimeout(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), JIKAN_TIMEOUT_MS);
   try { return await fetch(url, { signal: ctrl.signal }); }
-  catch(e) { throw new Error(e?.name === "AbortError" ? "Jikan fetch timeout" : `Jikan fetch ${e?.message || ""}`); }
+  catch(e) { throw new Error(e?.name === "AbortError" ? "Jikan fetch timeout" : `Jikan fetch ${e?.message || ""}`, { cause: e }); }
   finally { clearTimeout(timer); }
 }
 

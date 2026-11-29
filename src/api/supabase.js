@@ -102,7 +102,7 @@ export const sb = {
     };
     let r = await send();
     if(r.status === 401 && accessToken) { // jeton refusé (expiré) : on le renouvelle une fois
-      try { const { data } = await supabase.auth.refreshSession(); setSession(data?.session); } catch {}
+      try { const { data } = await supabase.auth.refreshSession(); setSession(data?.session); } catch { /* ignore */ }
       r = await send();
     }
     if(!r.ok) { const e = await r.text(); throw new Error(e); }
@@ -309,7 +309,7 @@ export const sb = {
     try {
       const rows = await this.query(`mood_pts_v4?mal_id=eq.${mal_id}&limit=1`);
       if(rows?.[0]) return rows[0];
-    } catch {}
+    } catch { /* ignore */ }
     return null;
   },
 
@@ -385,12 +385,12 @@ export async function loadProfile(username) {
       localStorage.setItem(`animood_profile_${username}`, JSON.stringify(profile));
       return profile;
     }
-  } catch {}
+  } catch { /* ignore */ }
   try { return JSON.parse(localStorage.getItem(`animood_profile_${username}`)); } catch { return null; }
 }
 
 export async function saveProfile(username, data) {
-  try { localStorage.setItem(`animood_profile_${username}`, JSON.stringify(data)); } catch {}
+  try { localStorage.setItem(`animood_profile_${username}`, JSON.stringify(data)); } catch { /* ignore */ }
   try {
     await sb.upsertProfile({ username, ...data, updated_at: new Date().toISOString() });
   } catch(e) { console.warn("Profile sync failed:", e); }
@@ -549,7 +549,7 @@ export const gameInvites = {
 
 // ─── POSTS ────────────────────────────────────────────────────────────────────
 export const posts = {
-  async getFeed({ limit=20, offset=0, username=null, animeId=null, genre=null, season=null, following=[] }) {
+  async getFeed({ limit=20, offset=0, username=null, animeId=null, following=[] }) {
     let url = `posts?select=*&order=created_at.desc&limit=${limit}&offset=${offset}`;
     if(username) url = `posts?select=*&username=eq.${encodeURIComponent(username)}&order=created_at.desc&limit=${limit}&offset=${offset}`;
     else if(animeId) url += `&anime_id=eq.${animeId}`;

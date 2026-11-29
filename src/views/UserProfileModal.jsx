@@ -32,16 +32,6 @@ const getTabs = (t) => [
   {id:"lists",   label:t.tabLists},
 ];
 
-function timeAgo(ts, lang = "fr") {
-  const t = USER_PROFILE_MODAL_I18N[lang] || USER_PROFILE_MODAL_I18N.fr;
-  const diff = (Date.now() - new Date(ts)) / 1000;
-  if(diff < 60) return t.timeJustNow;
-  if(diff < 3600) return `${Math.floor(diff/60)}min`;
-  if(diff < 86400) return `${Math.floor(diff/3600)}h`;
-  if(diff < 604800) return `${Math.floor(diff/86400)}${t.timeDayUnit}`;
-  return new Date(ts).toLocaleDateString(lang === "en" ? "en-US" : "fr-FR", {day:"numeric",month:"short"});
-}
-
 export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }) {
   const { myUsername, blockedUsers, blockUser, unblockUser } = useApp();
   const { lang } = useLang();
@@ -131,7 +121,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                 const hasData = MOOD_KEYS.some(k=>(row[k]||0)>0);
                 if(hasData) { MOOD_KEYS.forEach(k=>{totals[k]+=(row[k]||0);}); cnt++; }
               });
-            } catch {}
+            } catch { /* ignore */ }
           }
           if(cnt>0) {
             const avg={}; MOOD_KEYS.forEach(k=>{avg[k]=Math.round(totals[k]/cnt);});
@@ -162,7 +152,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
     const ids = [...new Set([...favIds, ...highlightIds, ...pinnedIds, ...journalIds])];
     ids.forEach(async id => {
       if(animeCache[id]) return;
-      try { const r = await jikan.getAnime(id); setAnimeCache(p=>({...p,[id]:r.data})); } catch {}
+      try { const r = await jikan.getAnime(id); setAnimeCache(p=>({...p,[id]:r.data})); } catch { /* ignore */ }
     });
   }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 

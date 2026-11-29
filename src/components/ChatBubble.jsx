@@ -264,7 +264,7 @@ export function ChatBubble({ hidden }) {
             profs.forEach(p => { cache[p.username] = p; });
             setProfileCache(cache);
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
     }).finally(() => { if(!cancelled) setLoading(false); });
     return () => { cancelled = true; };

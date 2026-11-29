@@ -705,7 +705,7 @@ async function calcAnimoodScore(mal_id, jikan_score, jikan_weight) {
 async function updateAnimeCache(mal_id, updates) {
   let { error } = await supabase.from("anime_cache").update(updates).eq("mal_id", mal_id);
   if(error && /jikan_weight|animood_score|scored_by/.test(error.message||"")) {
-    const { jikan_weight, animood_score, scored_by, ...rest } = updates; // eslint-disable-line no-unused-vars
+    const { jikan_weight, animood_score, scored_by, ...rest } = updates;
     ({ error } = Object.keys(rest).length ? await supabase.from("anime_cache").update(rest).eq("mal_id", mal_id) : { error: null });
   }
   if(error) log(`  ❌ anime_cache ${mal_id}: ${error.message}`);

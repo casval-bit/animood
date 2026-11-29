@@ -87,7 +87,7 @@ export async function recordOpQuizAttempt(username, mal_id, correct, responseMs 
           last_seen: new Date().toISOString(),
         }),
       });
-    } catch {}
+    } catch { /* ignore */ }
   };
   await Promise.all([bumpCommunity(), bumpUser()]);
 }

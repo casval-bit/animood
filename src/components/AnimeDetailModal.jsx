@@ -50,7 +50,7 @@ function AnimeDiscussions({ malId, onOpenThread, onNewThread, refreshKey }) {
         `forum_threads?anime_id=eq.${malId}&order=created_at.desc&limit=20`
       ).catch(()=>[]);
       setThreads(rows || []);
-    } catch {}
+    } catch { /* ignore */ }
     setLoading(false);
   }, [malId]);
 
@@ -229,7 +229,7 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
           const following = await follows.getFollowing(myUsername).catch(()=>[]);
           const friendVotes = votes.filter(v => following.includes(v.username) && v.username !== myUsername);
           setFriendScores(friendVotes);
-        } catch {}
+        } catch { /* ignore */ }
 
       } catch(e) { setError(e.message); setLoading(false); }
     })();
@@ -276,7 +276,7 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
       setAllUserScores(updatedVotes);
       const scores = updatedVotes.map(v => parseFloat(v.score));
       setAnimoodScore(calcAnimoodScore(malScore, scoredBy, scores));
-    } catch {}
+    } catch { /* ignore */ }
 
     saveMe({
       ...me,

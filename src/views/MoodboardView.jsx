@@ -279,7 +279,7 @@ export function MoodboardView({ onOpenDetail }) {
         const stats = {};
         Object.entries(sums).forEach(([id, e]) => { stats[id] = { avg: e.total / e.users.size, count: e.users.size }; });
         setFriendStats(stats);
-      } catch {}
+      } catch { /* ignore */ }
     })();
   }, [myUsername]);
 

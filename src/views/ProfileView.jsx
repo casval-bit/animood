@@ -58,7 +58,7 @@ function PersonalMoodRadar({ ratings, watched, bare = false }) {
             const hasData = MOOD_KEYS.some(k => (row[k]||0) > 0);
             if(hasData) { MOOD_KEYS.forEach(k => { totals[k] += row[k]||0; }); cnt++; }
           });
-        } catch {}
+        } catch { /* ignore */ }
       }
       if(cancelled) return;
       if(cnt > 0) {
@@ -78,55 +78,6 @@ function PersonalMoodRadar({ ratings, watched, bare = false }) {
       <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.moodProfileTitle}</div>
       <div className="mb-2 text-[10px] text-slate-600">{t.basedOn(count, allIds.length)}</div>
       <MoodOctagon pts={avg} size={bare ? 226 : 340} className={bare ? "" : undefined} />
-    </div>
-  );
-}
-
-// ─── TOP GENRES ───────────────────────────────────────────────────────────────
-function TopGenres({ watched }) {
-  const { lang } = useLang();
-  const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
-  const [top5, setTop5] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if(watched.length === 0) { setLoading(false); return; }
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      const genreCount = {};
-      const chunks = [];
-      for(let i=0;i<watched.length;i+=100) chunks.push(watched.slice(i,i+100));
-      for(const chunk of chunks) {
-        try {
-          const rows = await sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=genres`);
-          (rows||[]).forEach(row => { (row.genres||[]).forEach(g => { const name=g.name||g; genreCount[name]=(genreCount[name]||0)+1; }); });
-        } catch {}
-      }
-      if(cancelled) return;
-      setTop5(Object.entries(genreCount).sort((a,b)=>b[1]-a[1]).slice(0,5));
-      setLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [watched.length]);
-
-  if(loading) return <div><div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topGenresTitle}</div><Spinner label={t.topGenresLoading} /></div>;
-  if(top5.length === 0) return null;
-  const max = top5[0][1];
-
-  return (
-    <div>
-      <div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topGenresTitle}</div>
-      <div className="flex flex-col gap-2">
-        {top5.map(([name,count]) => (
-          <div key={name}>
-            <div className="mb-1 flex justify-between"><span className="text-[11px] font-semibold text-slate-300">{name}</span><span className="text-[10px] text-slate-500">{count}</span></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/6">
-              <div className="h-full rounded-full transition-[width] duration-500" style={{ width:`${(count/max)*100}%`, background: GRADIENT_PRIMARY }} />
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -157,7 +108,7 @@ function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false
     try {
       const rows = await sb.query(`comments?post_id=eq.${post.id}&order=created_at.asc&limit=50`);
       setPostComments(rows||[]);
-    } catch {}
+    } catch { /* ignore */ }
     setCommentsLoaded(true);
   };
 
@@ -172,14 +123,14 @@ function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false
       await sb.query(`posts?id=eq.${post.id}`, { method:"DELETE" });
       onDelete?.(post.id);
       dispatchPostEvent("delete", { id: post.id });
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const handleDeleteComment = async (commentId) => {
     try {
       await sb.query(`comments?id=eq.${commentId}`, { method:"DELETE" });
       setPostComments(p => p.filter(c=>c.id!==commentId));
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const toggleCommentLike = async (commentId) => {
@@ -434,7 +385,7 @@ function SpotlightCircle({ anime, lang, onOpen, onPick, onClear, size = 132, com
 // ─── HUD PANEL — dashboard high-tech style tablette holographique ─────────────
 
 
-function HudPanel({ me, rated, myUsername, unlockedBadges, activeBadge, onOpenBadges, t, lang = "fr", tilesOnly = false, noTiles = false }) {
+function HudPanel({ me, rated, myUsername, unlockedBadges, onOpenBadges, t, tilesOnly = false, noTiles = false }) {
   const gamePts = useGamePoints(myUsername);
   const avgScore = rated.length
     ? (rated.reduce((a, id) => a + (me.ratings[id]?.score || 0), 0) / rated.length).toFixed(1)
@@ -639,7 +590,6 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const [journalFilter, setJournalFilter] = useState(null);
   const [customListFilter, setCustomListFilter] = useState(null);
   const [journalGrid, setJournalGrid] = useState(true);
-  const [watchlistPage, setWatchlistPage] = useState(0);
   const [animeCache, setAnimeCache] = useState({});
   const [favPopup, setFavPopup] = useState(null);
   const [unlockedFrames, setUnlockedFrames] = useState([]);
@@ -671,7 +621,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
 
   const fetchAnime = async (id) => {
     if(!id || animeCache[id]) return;
-    try { const r = await jikan.getAnime(id); setAnimeCache(p => ({...p,[id]:r.data})); } catch {}
+    try { const r = await jikan.getAnime(id); setAnimeCache(p => ({...p,[id]:r.data})); } catch { /* ignore */ }
   };
 
   // ── « En boucle » (UN animé épinglé dans un cercle cadré) — site et bureau ────
@@ -687,12 +637,12 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const spotSyncKey = `animood_spotlight_synced_${myUsername}`;
   const persistSpotlight = (id) => {
     setSpotlightId(id);
-    try { id ? localStorage.setItem(spotKey, String(id)) : localStorage.removeItem(spotKey); } catch {}
+    try { id ? localStorage.setItem(spotKey, String(id)) : localStorage.removeItem(spotKey); } catch { /* ignore */ }
     sb.query(`profiles?username=eq.${encodeURIComponent(myUsername)}`, {
       method: "PATCH",
       headers: { ...sb.headers, "Prefer": "return=minimal" },
       body: JSON.stringify({ spotlight: id || null }),
-    }).then(() => { try { localStorage.setItem(spotSyncKey, "1"); } catch {} }).catch(()=>{});
+    }).then(() => { try { localStorage.setItem(spotSyncKey, "1"); } catch { /* ignore */ } }).catch(()=>{});
   };
   useEffect(() => {
     if(!myUsername) return;
@@ -704,17 +654,17 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           if(!row || !("spotlight" in row)) return; // colonne absente : on reste en local
           const v = row.spotlight ? parseInt(row.spotlight) : null;
           let local = null, synced = false;
-          try { local = parseInt(localStorage.getItem(spotKey)) || null; synced = localStorage.getItem(spotSyncKey) === "1"; } catch {}
+          try { local = parseInt(localStorage.getItem(spotKey)) || null; synced = localStorage.getItem(spotSyncKey) === "1"; } catch { /* ignore */ }
           if(v) {
             setSpotlightId(v);
-            try { localStorage.setItem(spotKey, String(v)); localStorage.setItem(spotSyncKey, "1"); } catch {}
+            try { localStorage.setItem(spotKey, String(v)); localStorage.setItem(spotSyncKey, "1"); } catch { /* ignore */ }
           } else if(local && !synced) {
             // choix fait avant l'existence de la colonne : on le monte une fois sur le serveur
             persistSpotlight(local);
           } else if(!v && synced) {
             // retiré depuis l'autre appareil
             setSpotlightId(null);
-            try { localStorage.removeItem(spotKey); } catch {}
+            try { localStorage.removeItem(spotKey); } catch { /* ignore */ }
           }
         }).catch(()=>{});
     };
@@ -897,7 +847,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                 moodCount++;
               }
             });
-          } catch {}
+          } catch { /* ignore */ }
         }
 
         const calcAvg = (scores) => scores?.length ? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1) : null;
@@ -963,7 +913,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           try {
             const rows = await sb.query(`anime_cache?mal_id=in.(${chunk.join(",")})&select=genres`);
             (rows||[]).forEach(row => { (row.genres||[]).forEach(g => { const name=g.name||g; genreCounts[name]=(genreCounts[name]||0)+1; }); });
-          } catch {}
+          } catch { /* ignore */ }
         }
         const gamePoints = gameEloRows?.[0]?.points_total || 0;
         const unlockedF = [
@@ -1080,7 +1030,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
     try {
       const res = await jikan.searchAnime({q:q.trim(),limit:8,order_by:"score",sort:"desc"});
       setListSearchResults(res.data||[]);
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const pinnedList = customLists.find(l=>l.id===pinnedListId)||null;
