@@ -153,7 +153,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
   useEffect(() => {
     if(!profile) return;
     const favIds = (profile.favorites||[]).filter(Boolean);
-    const highlightIds = (profile.highlights||[]).slice(0,5);
+    const highlightIds = (profile.highlights||[]).slice(0,10);
     const journalIds = [...(profile.watched||[])].slice(-20).reverse();
     const pinnedListId = profile.pinnedList||profile.pinned_list||null;
     const pinnedList = (profile.customLists||profile.custom_lists||[]).find(l=>l.id===pinnedListId);
@@ -351,10 +351,10 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
           {/* ── PROFIL TAB ── */}
           {tab === "profile" && (
             <div className="flex flex-col gap-6">
-              {/* Favoris */}
+              {/* Top 5 */}
               {(profile.favorites||[]).some(Boolean) && (
                 <div>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.favorites}</div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.topFive}</div>
                   <div className="grid grid-cols-5 gap-2">
                     {(profile.favorites||[null,null,null,null,null]).slice(0,5).map((favId,i)=>(
                       <AnimePoster key={i} anime={favId?getAnime(favId):null} empty={!favId} loading={!!favId} onClick={onOpenDetail}/>
@@ -363,12 +363,12 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                 </div>
               )}
 
-              {/* Highlights */}
+              {/* Favoris (liste du cœur) */}
               {highlights.length > 0 && (
                 <div>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.highlightsTitle}</div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.favoritesTitle}</div>
                   <div className="grid grid-cols-5 gap-2">
-                    {highlights.slice(0,5).map(id=>(
+                    {highlights.slice(0,10).map(id=>(
                       <AnimePoster key={id} anime={getAnime(id)} loading onClick={onOpenDetail}/>
                     ))}
                   </div>

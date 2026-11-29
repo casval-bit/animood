@@ -111,9 +111,9 @@ export function EyeIcon({ filled, color = "rgb(var(--ac-818cf8))", size = 14 }) 
   );
 }
 
-// Quick-tap watchlist/watched + highlight toggles overlaid on a poster — always
+// Quick-tap watchlist/watched + favorite (heart) toggles overlaid on a poster — always
 // visible (not hover-only) so it works as well on mobile taps as on desktop clicks.
-// Highlights reuse the profile's 5-slot favorites showcase (first 5 auto-synced).
+// The heart adds to the « Favoris » list (`highlights`); it never touches the profile's 5-slot top 5 (`favorites`).
 export function QuickActionIcons({ anime, variant = "watched" }) {
   const { me, saveMe, guest } = useApp();
   const { lang } = useLang();
@@ -140,13 +140,7 @@ export function QuickActionIcons({ anime, variant = "watched" }) {
 
   const toggleHighlight = (e) => {
     e.stopPropagation();
-    const newHighlights = isHighlighted
-      ? highlights.filter(id => id !== malId)
-      : [...highlights, malId];
-    // Sync first 5 highlights into favorites slots
-    const newFavs = [null,null,null,null,null];
-    newHighlights.slice(0,5).forEach((id,i) => { newFavs[i] = id; });
-    saveMe({ ...me, highlights: newHighlights, favorites: newFavs });
+    saveMe({ ...me, highlights: isHighlighted ? highlights.filter(id => id !== malId) : [...highlights, malId] });
   };
 
   return (

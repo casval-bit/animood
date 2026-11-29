@@ -48,18 +48,22 @@ test("watchlist : le marque-page pose / retire le statut « watchlist » sans to
   assert.equal(isOnWatchlist(withWatchlistToggled(me, 2), 2), false, "l'animé 2 était déjà en watchlist : on l'enlève");
 });
 
-test("highlight : les 5 premiers coups de cœur remplissent les favoris du profil, dans l'ordre", () => {
-  let me = base();
+test("cœur : l'animé entre dans la liste Favoris (sans limite) ; le top 5 du profil n'est jamais touché", () => {
+  let me = { ...base(), favorites: [901, null, 903, null, null] };       // un top 5 composé à la main
   for (const id of [11, 12, 13, 14, 15, 16, 17]) me = withHighlightToggled(me, id);
-  assert.deepEqual(me.highlights, [11, 12, 13, 14, 15, 16, 17]);
-  assert.deepEqual(me.favorites, [11, 12, 13, 14, 15]);
-  me = withHighlightToggled(me, 12);                                    // on retire le 2e : le 6e prend sa place dans la vitrine
+  assert.deepEqual(me.highlights, [11, 12, 13, 14, 15, 16, 17], "plus de 5 coups de cœur : tous gardés, dans l'ordre");
+  assert.deepEqual(me.favorites, [901, null, 903, null, null], "le top 5 reste exactement comme le membre l'a composé");
+  me = withHighlightToggled(me, 12);                                      // on retire le 2e
   assert.deepEqual(me.highlights, [11, 13, 14, 15, 16, 17]);
-  assert.deepEqual(me.favorites, [11, 13, 14, 15, 16]);
+  assert.deepEqual(me.favorites, [901, null, 903, null, null]);
   assert.equal(isHighlighted(me, 12), false);
   assert.equal(isHighlighted(me, 11), true);
   const none = withHighlightToggled(withHighlightToggled(base(), 3), 3);
+  assert.deepEqual(none.highlights, []);
   assert.deepEqual(none.favorites, [null, null, null, null, null]);
+  const inTop5 = withHighlightToggled({ ...base(), favorites: [5, null, null, null, null] }, 5);
+  assert.deepEqual(inTop5.highlights, [5], "un animé du top 5 peut aussi être mis en favori, sans quitter le top 5");
+  assert.deepEqual(inTop5.favorites, [5, null, null, null, null]);
 });
 
 test("statut : choisir pose le statut ; le re-choisir l'enlève ; tout statut sauf « à voir » compte comme vu", () => {
@@ -117,7 +121,7 @@ test("un profil incomplet (anciens comptes) ne fait planter aucune action", () =
   const bare = {};
   assert.deepEqual(withWatchedToggled(bare, 1).watched, [1]);
   assert.deepEqual(withWatchlistToggled(bare, 1).statuses, { 1: "watchlist" });
-  assert.deepEqual(withHighlightToggled(bare, 1).favorites, [1, null, null, null, null]);
+  assert.deepEqual(withHighlightToggled(bare, 1), { highlights: [1] });
   assert.equal(withStatus(bare, 1, "dropped").statuses[1], "dropped");
   assert.equal(withRating(bare, 1, 5).ratings[1].score, 5);
   assert.deepEqual(withListToggled(bare, "a", 1), { customLists: [] });

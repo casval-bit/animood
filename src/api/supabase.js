@@ -163,7 +163,7 @@ export const sb = {
   },
 
   async getAllFavorites() {
-    try { return await this.query(`profiles?select=favorites&limit=1000`) || []; }
+    try { return await this.query(`profiles?select=favorites,highlights&limit=1000`) || []; }
     catch { return []; }
   },
 

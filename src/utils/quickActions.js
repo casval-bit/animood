@@ -1,7 +1,7 @@
 // ─── Actions rapides sur un animé (carte de survol ou d'appui long : site, appli de bureau, APK) ─────────────────────────────────────
 // Transitions d'état PURES du profil : chaque fonction reçoit le profil `me` et renvoie un nouveau profil (l'ancien n'est jamais modifié),
 // avec exactement la logique des boutons de la fiche animé et des affiches (QuickActionIcons, components/ui.jsx) :
-//   · vu : `watched` ; · marque-page : statut « watchlist » ; · cœur : `highlights` (les 5 premiers remplissent `favorites`) ;
+//   · vu : `watched` ; · marque-page : statut « watchlist » ; · cœur : `highlights` = la liste « Favoris » du profil (le top 5 de la page du profil, `favorites`, est indépendant : le cœur n'y touche jamais) ;
 //   · note : `ratings[id] = { score, moods }` et l'animé passe en « vu » (comme « Enregistrer » dans la fiche) ;
 //   · statut : comme à l'import MAL, tout statut sauf « à voir » compte comme vu ; « à voir » ne touche pas à `watched` (comme le marque-page).
 // Les écritures (profil, table user_votes) sont faites par l'appelant : ici, aucun réseau.
@@ -29,12 +29,10 @@ export function withWatchlistToggled(me, id) {
   return { ...me, statuses };
 }
 
+/** Le cœur : ajoute ou retire l'animé de la liste « Favoris » (sans limite). Le top 5 du profil (`favorites`) n'est jamais modifié. */
 export function withHighlightToggled(me, id) {
   const highlights = me.highlights || [];
-  const next = highlights.includes(id) ? highlights.filter((x) => x !== id) : [...highlights, id];
-  const favorites = [null, null, null, null, null];                 // les 5 premiers coups de cœur remplissent la vitrine du profil
-  next.slice(0, 5).forEach((x, i) => { favorites[i] = x; });
-  return { ...me, highlights: next, favorites };
+  return { ...me, highlights: highlights.includes(id) ? highlights.filter((x) => x !== id) : [...highlights, id] };
 }
 
 /** Choisir un statut ; choisir à nouveau le statut déjà actif l'enlève (le statut disparaît, l'animé reste « vu » s'il l'était). */

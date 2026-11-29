@@ -27,7 +27,8 @@ export const PROFILE_I18N = {
     followingLabel: (n) => `abonnement${n!==1?"s":""}`,
 
     // Profile tab
-    favoritesTitle: "❤️ Favoris",
+    topFiveTitle: "⭐ Top 5",
+    favoritesListTitle: "Favoris",
     editDone: "Terminé",
     editBtn: "Modifier",
     dragHint: "Glisse pour réordonner · ✕ pour retirer",
@@ -48,8 +49,8 @@ export const PROFILE_I18N = {
 
     // Lists tab
     animeCount: (n) => `${n} animé${n!==1?"s":""}`,
-    highlightsSuffix: "Les 5 premiers dans tes favoris",
-    highlightsSuffixModal: "Les 5 premiers dans tes favoris du profil",
+    highlightsSuffix: "Tes coups de cœur ❤️",
+    highlightsSuffixModal: "Ajoutés avec le ❤️ d'un animé",
     pinnedBadge: "Épinglée",
     pinBtnActive: "📌 Épinglée",
     pinBtnInactive: "📌 Épingler",
@@ -61,8 +62,8 @@ export const PROFILE_I18N = {
     searchPlaceholder: "Rechercher…",
     addAnimeTitle: "Ajouter un animé",
 
-    // Highlights modal
-    highlightsEmptyTitle: "Aucun highlight",
+    // Favorites list modal
+    highlightsEmptyTitle: "Aucun favori",
     highlightsEmptySubtitle: "Ajoute des animés via ❤️ sur leurs fiches",
 
     // Watchlist modal
@@ -150,7 +151,8 @@ export const PROFILE_I18N = {
     followingLabel: () => "following",
 
     // Profile tab
-    favoritesTitle: "❤️ Favorites",
+    topFiveTitle: "⭐ Top 5",
+    favoritesListTitle: "Favorites",
     editDone: "Done",
     editBtn: "Edit",
     dragHint: "Drag to reorder · ✕ to remove",
@@ -171,8 +173,8 @@ export const PROFILE_I18N = {
 
     // Lists tab
     animeCount: (n) => `${n} anime`,
-    highlightsSuffix: "First 5 shown in your favorites",
-    highlightsSuffixModal: "First 5 shown in your profile favorites",
+    highlightsSuffix: "Your ❤️ picks",
+    highlightsSuffixModal: "Added with the ❤️ on an anime",
     pinnedBadge: "Pinned",
     pinBtnActive: "📌 Pinned",
     pinBtnInactive: "📌 Pin",
@@ -184,8 +186,8 @@ export const PROFILE_I18N = {
     searchPlaceholder: "Search…",
     addAnimeTitle: "Add an anime",
 
-    // Highlights modal
-    highlightsEmptyTitle: "No highlights",
+    // Favorites list modal
+    highlightsEmptyTitle: "No favorites yet",
     highlightsEmptySubtitle: "Add anime via ❤️ on their pages",
 
     // Watchlist modal

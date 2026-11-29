@@ -25,6 +25,7 @@ import { ForumExplorer } from "../components/ForumExplorer.jsx";
 import { Awards2026Entry } from "../components/Awards2026Entry.jsx";
 import { GuestSignInCard } from "../components/GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
+import { topFavorites } from "../utils/favoriteTally.js";
 
 const FALLBACK_IMG = "https://placehold.co/64x92/1a1a2e/818cf8?text=?";
 const TYPE_EMOJI = { TV:"📺", Movie:"🎬", OVA:"💿", ONA:"🌐", Special:"✨" };
@@ -872,19 +873,17 @@ export function ForumView({ onOpenDetail, onOpenUser, onOpenAwards, pendingJoinG
     return () => { cancelled = true; };
   }, []);
 
-  // Real "most favorited" — tallies every profile's pinned favorites (4-slot showcase),
-  // no fabricated counts.
+  // Vrai « les plus ajoutés en favoris » : le top 5 ET la liste Favoris de chaque membre (src/utils/favoriteTally.js), aucun chiffre inventé.
   useEffect(() => {
     let cancelled = false;
     sb.getAllFavorites().then(async profiles => {
       if(cancelled) return;
-      const counts = {};
-      profiles.forEach(p => (p.favorites || []).forEach(id => { if(id) counts[id] = (counts[id] || 0) + 1; }));
-      const topIds = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => parseInt(id));
+      const top = topFavorites(profiles, 5);
+      const topIds = top.map(f => f.id);
       if(!topIds.length) { setFavoritesLoaded(true); return; }
       const rows = await sb.getAnimeCacheByIds(topIds).catch(() => []);
       const byId = {}; rows.forEach(r => { byId[r.mal_id] = supabaseRowToAnime(r); });
-      const list = topIds.filter(id => byId[id]).map(id => ({ anime: byId[id], count: counts[id] }));
+      const list = top.filter(f => byId[f.id]).map(f => ({ anime: byId[f.id], count: f.count }));
       if(!cancelled) setFavorites(list);
     }).finally(() => { if(!cancelled) setFavoritesLoaded(true); });
     return () => { cancelled = true; };
