@@ -18,6 +18,9 @@ import { quickProps } from "../utils/quickActions.js";
 import { isWebDesktop } from "../utils/installedApp.js";
 import { MoodStage } from "../components/MoodStage.jsx";
 import { ChristmasPick } from "../components/ChristmasPick.jsx";
+import { MoodboardTour } from "../components/MoodboardTour.jsx";
+import { MOODBOARD_TOUR_I18N } from "../constants/moodboardTourI18n.js";
+import { isMoodTourPending } from "../utils/moodTour.js";
 
 const MOOD_GENRES = {
   emotional: ["Drama", "Romance", "Slice of Life"],
@@ -227,10 +230,16 @@ function MoodResultCard({ anime, selectedMoods, onClick, friendUsers, friendStat
 }
 
 export function MoodboardView({ onOpenDetail }) {
-  const { me, myUsername } = useApp();
+  const { me, myUsername, profileReady } = useApp();
+  // Explication du Moodboard : ouverte une fois après l'inscription, puis via « Comment ça marche ? »
+  const [tourOpen, setTourOpen] = useState(false); // ouverte à la main
+  const [tourSeen, setTourSeen] = useState(false); // fermée pendant cette visite
+  const showTour = tourOpen || (!tourSeen && profileReady && isMoodTourPending(myUsername));
+  const closeTour = () => { setTourOpen(false); setTourSeen(true); };
   const { lang } = useLang();
   const { playSound } = useSound();
   const t = MOODBOARD_I18N[lang] || MOODBOARD_I18N.fr;
+  const tourT = MOODBOARD_TOUR_I18N[lang] || MOODBOARD_TOUR_I18N.fr;
   const [selectedMoods, setSelectedMoods] = useState([]);
   const [showMoodInfo, setShowMoodInfo]   = useState(false);
   const [duration, setDuration]           = useState("all");
@@ -491,7 +500,15 @@ export function MoodboardView({ onOpenDetail }) {
               </div>
             </div>
             <p className="text-lg text-slate-400">{t.subtitle}</p>
-            <p className="mt-1.5 text-sm text-slate-600">{t.tagline}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-slate-600">{t.tagline}</p>
+            {myUsername && (
+              <button onClick={() => setTourOpen(true)}
+                className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-slate-400 transition hover:bg-white/10 hover:text-slate-200">
+                {tourT.helpBtn}
+              </button>
+            )}
+          </div>
           </div>
 
           <ChristmasPick lang={lang} onOpenDetail={onOpenDetail} />
@@ -556,6 +573,7 @@ export function MoodboardView({ onOpenDetail }) {
         </div>
 
         {MoodInfoModal}
+        {showTour && <MoodboardTour username={myUsername} lang={lang} onClose={closeTour} />}
       </div>
     );
   }
@@ -575,7 +593,15 @@ export function MoodboardView({ onOpenDetail }) {
             </div>
           </div>
           <p className="text-lg text-slate-400">{t.subtitle}</p>
-          <p className="mt-1.5 text-sm text-slate-600">{t.tagline}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-slate-600">{t.tagline}</p>
+            {myUsername && (
+              <button onClick={() => setTourOpen(true)}
+                className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-slate-400 transition hover:bg-white/10 hover:text-slate-200">
+                {tourT.helpBtn}
+              </button>
+            )}
+          </div>
         </div>
 
         <ChristmasPick lang={lang} onOpenDetail={onOpenDetail} />
@@ -634,6 +660,7 @@ export function MoodboardView({ onOpenDetail }) {
       </div>
 
       {MoodInfoModal}
+        {showTour && <MoodboardTour username={myUsername} lang={lang} onClose={closeTour} />}
     </div>
   );
 }

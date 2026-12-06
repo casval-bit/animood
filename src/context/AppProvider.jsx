@@ -5,6 +5,7 @@ import { AppContext } from "./appContextObject.js";
 import { resetBannerDismissals } from "../utils/awards2026.js";
 import { readNotifPrefs, writeNotifPrefs, withNotifPref, allNotifPrefs, anyActivityNotif, DEFAULT_NOTIF_PREFS } from "../utils/notificationPrefs.js";
 import { useSound } from "./SoundContext.jsx";
+import { markMoodTourPending } from "../utils/moodTour.js";
 
 function usernameFromEmail(email) {
   return email.split("@")[0].replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 20);
@@ -59,7 +60,10 @@ export function AppProvider({ children }) {
         const username = usernameFromEmail(email);
         const name     = sess.user.user_metadata?.full_name || username;
         const avatar   = sess.user.user_metadata?.avatar_url || "🎮";
-        const profile  = await loadProfile(username) || { ...DEFAULT_PROFILE, id: username, name, avatar };
+        const existing = await loadProfile(username);
+        // Pas encore de profil = inscription : le Moodboard montrera son explication une fois (utils/moodTour.js)
+        if(!existing) markMoodTourPending(username);
+        const profile  = existing || { ...DEFAULT_PROFILE, id: username, name, avatar };
         setMe(profile);
         setProfileReady(true);
       } else {
