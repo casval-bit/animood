@@ -81,9 +81,9 @@ export function ChristmasPick({ lang, onOpenDetail }) {
             </div>
           </div>
         ) : (
-          // Avant ouverture : les affiches, floutées comme des paquets pas encore déballés
+          // Avant ouverture : 8 affiches sur une ligne (le tirage pioche dans toute la liste), floutées comme des paquets pas encore déballés
           <div className="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-8">
-            {animes.map(a => (
+            {animes.slice(0, 8).map(a => (
               <button key={a.mal_id} onClick={openGift} aria-label={t.open} className="overflow-hidden rounded-lg">
                 <img src={img(a)} alt="" className="aspect-[2/3] w-full scale-110 object-cover opacity-70 blur-[3px] transition hover:opacity-100 hover:blur-0" />
               </button>
