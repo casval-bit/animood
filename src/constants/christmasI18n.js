@@ -10,6 +10,18 @@ export const CHRISTMAS_PICKS = [
   { mal_id: 6045,  why: { fr: "Une première fête de Noël entre amis, toute en douceur.", en: "A first Christmas party with friends, gentle and sweet." } },
   { mal_id: 18245, why: { fr: "Un triangle amoureux qui se joue en plein hiver, autour de Noël.", en: "A love triangle playing out in deep winter, around Christmas." } },
   { mal_id: 1530,  why: { fr: "Neige, souvenirs d'enfance et petits miracles d'hiver.", en: "Snow, childhood memories and small winter miracles." } },
+  { mal_id: 4181,  why: { fr: "Un hiver qui serre le cœur : la suite de Clannad, à voir avec des mouchoirs.", en: "A winter that tugs at the heart: Clannad's sequel, tissues recommended." } },
+  { mal_id: 2167,  why: { fr: "Neige, lycée et une rencontre qui change tout, doucement.", en: "Snow, high school and a meeting that quietly changes everything." } },
+  { mal_id: 918,   why: { fr: "Les épisodes de Noël de Gintama : absurdes, drôles et un peu touchants.", en: "Gintama's Christmas episodes: absurd, funny and a little touching." } },
+  { mal_id: 37450, why: { fr: "Un hiver en tête-à-tête, entre mystère et romance.", en: "A winter spent side by side, between mystery and romance." } },
+  { mal_id: 42897, why: { fr: "Un Noël à deux, tout en gêne et en tendresse.", en: "A Christmas for two, full of shyness and tenderness." } },
+  { mal_id: 14741, why: { fr: "Un Noël de chuuni : fantasmes, rires et sentiments qui s'éveillent.", en: "A chuuni Christmas: fantasies, laughs and awakening feelings." } },
+  { mal_id: 22535, why: { fr: "Un hiver nostalgique, entre amitié et premiers amours.", en: "A nostalgic winter of friendship and first loves." } },
+  { mal_id: 7054,  why: { fr: "Noël version comédie romantique, avec une présidente qui n'avoue rien.", en: "Christmas, rom-com style, with a president who admits nothing." } },
+  { mal_id: 4654,  why: { fr: "Un Noël de la Cité Académique : pouvoirs, chaos et cadeaux inattendus.", en: "An Academy City Christmas: powers, chaos and unexpected gifts." } },
+  { mal_id: 11757, why: { fr: "Le Noël dans le jeu : une quête de l'arbre magique avec ses risques.", en: "Christmas in-game: a quest for the magic tree, with real stakes." } },
+  { mal_id: 33352, why: { fr: "Des lettres, des larmes et un hiver lumineux à ne pas regarder seul.", en: "Letters, tears and a glowing winter not to be watched alone." } },
+  { mal_id: 28851, why: { fr: "Un film d'hiver sensible sur le pardon et la seconde chance.", en: "A sensitive winter film about forgiveness and second chances." } },
 ];
 
 // Période d'affichage (mois 0-indexés) : 29 novembre → 6 janvier inclus.
