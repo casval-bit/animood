@@ -3,7 +3,7 @@
 // Ce fichier contient ce qui doit être exact :
 //   1. quels animés comptent comme « 2026 » ;
 //   2. comment un top 3 rapporte des points, et comment on classe (points / plus de n°1 / meilleur ratio de n°1, communauté ou amis) ;
-//   3. la grille (catalogue de catégories, cases par défaut, renommer, ajouter, retirer, même animé dans plusieurs cases) ;
+//   3. la grille (catalogue de catégories, cases par défaut, renommer, ajouter, retirer, même animé dans plusieurs cases, petite et grande taille) ;
 //   4. le bloc de fin d'année (jusqu'à quand, mémoire de la fermeture).
 import { isAdultAnime } from "./adultContent.js";
 
@@ -228,32 +228,66 @@ export const sameTop3 = (slots, savedIds) => {
 //   label : nom choisi par la personne (null = garder le nom de la catégorie) ;
 //   anime : animé de 2026 choisi (version légère) ou null. Le même animé peut remplir plusieurs cases.
 // Le catalogue s'inspire des catégories des Crunchyroll Anime Awards et des grilles « le meilleur de l'année » qu'on partage sur les réseaux :
-// on en met seize dans la grille de départ, la personne en ajoute (jusqu'à MAX_GRID_CELLS), en retire, les renomme ou crée les siennes.
+// les grands prix (anime de l'année, nouvelle série, suite, film, donghua…), l'image et le son, les personnages, les genres, le ressenti.
+// On en met 21 dans la grille de départ, la personne en ajoute (jusqu'à MAX_GRID_CELLS), en retire, les renomme ou crée les siennes.
 // Les noms des catégories (FR / EN) et des groupes sont dans constants/awardsI18n.js (cellLabels, catalogGroups) : une clé ajoutée ici doit y être aussi.
 export const GRID_CATALOG = [
-  { id: "essentials", keys: ["best", "new_series", "continuing", "film", "original", "story"] },
+  { id: "essentials", keys: ["best", "new_series", "continuing", "original", "story"] },
+  { id: "formats", keys: ["film", "donghua", "ona", "ova"] },
   { id: "craft", keys: ["animation", "art", "char_design", "direction", "fight", "ost", "opening", "ending", "voice"] },
   { id: "characters", keys: ["mc_m", "mc_f", "villain", "side", "duo", "protect"] },
-  { id: "genres", keys: ["action", "comedy", "drama", "romance", "fantasy", "scifi", "slice", "isekai", "thriller"] },
+  { id: "genres", keys: ["action", "comedy", "drama", "romance", "fantasy", "scifi", "slice", "isekai", "thriller", "sports", "mecha"] },
   { id: "feelings", keys: ["surprise", "letdown", "twist", "moment", "tears", "underrated", "overrated", "guilty"] },
 ];
 export const GRID_KEYS = GRID_CATALOG.flatMap(g => g.keys);
 
-// Grille de départ : 4 rangées de 4 (l'anime de l'année en premier ; ensuite l'histoire, l'image et le son, les personnages, les moments forts).
+// Grille de départ : 21 cases. L'anime de l'année ouvre la grille dans une GRANDE case (2 colonnes × 2 rangées, voir GridPanel) ; à côté, les grands prix
+// (nouvelle série, suite, film, donghua) puis l'image et le son ; ensuite les personnages, les génériques, le combat, les genres et le ressenti.
+// 21 cases + les 3 « places » de plus que prend la grande case = 24 : rangées pleines à 3, 4 et 6 colonnes.
 export const DEFAULT_GRID_KEYS = [
-  "best", "animation", "story", "ost",
-  "mc_m", "mc_f", "villain", "side",
-  "opening", "ending", "fight", "art",
-  "romance", "comedy", "surprise", "letdown",
+  "best",
+  "new_series", "continuing", "film", "donghua",
+  "animation", "art", "ost", "story",
+  "mc_m", "mc_f", "villain", "side", "opening", "ending",
+  "fight", "action", "comedy", "romance", "surprise", "letdown",
 ];
 export const FEATURED_KEY = "best";
-export const MAX_GRID_CELLS = 25;
+export const MAX_GRID_CELLS = 33;           // 33 cases + les 3 places de la grande case = 36 : 6 colonnes × 6 rangées pleines
 export const MAX_LABEL_LENGTH = 40;
 
-// Version 1 de la grille (jusqu'à la v.14.05 « suite 3 ») : neuf cases. Les grilles déjà enregistrées reçoivent une fois les nouvelles cases de départ
-// (voir upgradeGrid), puis sont enregistrées en version 2.
-const GRID_VERSION = 2;
-const LEGACY_GRID_KEYS = ["animation", "ost", "story", "mc_m", "best", "mc_f", "villain", "surprise", "letdown"];
+// ── Petite et grande grille ─────────────────────────────────────────────────────────────────────────────────────────────
+// La grille a deux tailles qui partagent les MÊMES choix : la grande (toutes les cases, à personnaliser) et la petite, « l'essentiel » : l'anime de l'année dans sa
+// grande case et les 8 grands prix. La petite n'est qu'une VUE de la grande (gridView) : remplir ou vider une case la remplit ou la vide dans les deux, passer de l'une
+// à l'autre ne perd rien, et on n'y ajoute, retire ou déplace aucune case (cela se fait dans la grande). 9 cases + les 3 places de plus de la grande case = 12 :
+// rangées pleines à 3 et à 4 colonnes (la petite s'affiche sur 4 colonnes × 3 rangées : une image au format portrait, voir viewColumns).
+// Les noms de ces catégories (FR / EN) sont déjà dans cellLabels (awardsI18n.js) ; changer la liste ne demande aucune migration (la taille est gardée à part de la grille).
+export const GRID_SIZES = Object.freeze(["small", "large"]);
+export const DEFAULT_GRID_SIZE = "large";
+export const SMALL_GRID_KEYS = Object.freeze(["best", "new_series", "continuing", "film", "donghua", "animation", "ost", "mc_m", "mc_f"]);
+const MIN_SMALL_CELLS = 3;          // moins de catégories phares que ça dans la grille (grille presque toute personnelle) : la petite montre ses premières cases
+
+// Catégories dont le sélecteur d'animé s'ouvre déjà filtré : le format (films, ONA, OVA / spéciaux) ou l'origine (donghua = productions hors Japon).
+// La personne peut changer le filtre dans le sélecteur ; une case renommée garde son filtre (il suit la catégorie, pas le nom).
+export const ORIGIN_OTHER = "other";
+export const CATEGORY_FILTERS = Object.freeze({
+  film: Object.freeze({ format: "movie" }),
+  ona: Object.freeze({ format: "ona" }),
+  ova: Object.freeze({ format: "ova" }),
+  donghua: Object.freeze({ origin: ORIGIN_OTHER }),
+});
+export const categoryFilter = (key) => (Object.prototype.hasOwnProperty.call(CATEGORY_FILTERS, key) ? CATEGORY_FILTERS[key] : null);
+/** Animé produit hors du Japon (donghua chinois, animation coréenne…) d'après le pays d'origine du catalogue (« JP » = Japon) ; pays inconnu = on ne sait pas, donc non. */
+export const isOutsideJapan = (a) => !!a?.country && String(a.country).toUpperCase() !== "JP";
+
+// Version 3 de la grille : la grande case de l'anime de l'année, 21 cases au départ, 33 au plus. Les grilles déjà enregistrées (version 1 : 9 cases ;
+// version 2 : 16 cases de départ) sont mises à niveau UNE fois (voir upgradeGrid) puis enregistrées en version 3.
+const GRID_VERSION = 3;
+// Cases de départ des versions précédentes, dans leur ordre d'origine : elles servent à savoir quelles cases de départ sont NOUVELLES, et à reconnaître
+// une grille qu'on n'a jamais touchée (mêmes cases, même ordre).
+const PREVIOUS_START_KEYS = {
+  1: ["animation", "ost", "story", "mc_m", "best", "mc_f", "villain", "surprise", "letdown"],
+  2: ["best", "animation", "story", "ost", "mc_m", "mc_f", "villain", "side", "opening", "ending", "fight", "art", "romance", "comedy", "surprise", "letdown"],
+};
 
 let idCounter = 0;
 export const makeCellId = () => `c${Date.now().toString(36)}${(idCounter++).toString(36)}`;
@@ -266,10 +300,31 @@ export function defaultGrid(idGen = makeCellId) {
 }
 
 /**
- * Nombre de colonnes de la grille selon le nombre de cases : 3 jusqu'à 9 cases, 4 jusqu'à 16, 5 au-delà (une rangée pleine à 9, 16 et 25 cases).
+ * Nombre de colonnes de la grille selon le nombre de cases : 3 jusqu'à 9 cases, 4 jusqu'à 16, 6 au-delà (la grille de départ, 21 cases, tient en 4 rangées de 6).
  * C'est le maximum, sur grand écran : sur téléphone l'écran n'en garde que 3 pour que les affiches et les noms restent lisibles.
  */
-export const gridColumns = (count) => (count <= 9 ? 3 : count <= 16 ? 4 : 5);
+export const gridColumns = (count) => (count <= 9 ? 3 : count <= 16 ? 4 : 6);
+
+/** La grande case (2 colonnes × 2 rangées) : celle de l'anime de l'année, quand elle ouvre la grille — c'est ainsi que la grille de départ la range. */
+export const isHeroCell = (grid, index) => index === 0 && grid?.cells?.[0]?.key === FEATURED_KEY;
+
+/**
+ * Cases affichées dans une taille, chacune avec sa place (`index`) dans la grille complète : [{ cell, index }].
+ * Grande : toutes. Petite : celles des catégories phares (SMALL_GRID_KEYS), dans l'ordre de la grille ; une grille presque toute personnelle (moins de
+ * MIN_SMALL_CELLS catégories phares) montre à la place ses premières cases : la petite grille n'est jamais vide. Taille inconnue : la grande.
+ */
+export function gridView(grid, size = DEFAULT_GRID_SIZE) {
+  const all = (Array.isArray(grid?.cells) ? grid.cells : []).map((cell, index) => ({ cell, index }));
+  if(size !== "small") return all;
+  const essential = all.filter(({ cell }) => SMALL_GRID_KEYS.includes(cell.key));
+  return essential.length >= MIN_SMALL_CELLS ? essential : all.slice(0, SMALL_GRID_KEYS.length);
+}
+
+/**
+ * Colonnes de la grille affichée : la grande suit gridColumns ; la petite avec sa grande case (12 places) tient en 4 colonnes × 3 rangées, au format portrait
+ * (3 colonnes × 4 rangées donneraient une longue bande). `hero` : la première case est la grande case (isHeroCell).
+ */
+export const viewColumns = (size, count, hero) => (size === "small" && hero && count >= 7 ? 4 : gridColumns(count));
 
 /** Titre de la grille (affiché sur l'image partagée) ; vide = titre par défaut de l'appli. */
 export const setGridTitle = (grid, title) => ({ ...grid, title: cleanText(title, MAX_TITLE_LENGTH) });
@@ -324,16 +379,29 @@ export function moveCell(grid, cellId, dir) {
 export const gridFilledCount = (grid) => grid.cells.filter(c => c.anime).length;
 
 /**
- * Grille de la version 1 (neuf cases) : on lui ajoute, à la suite, les cases de départ qu'elle n'avait pas encore (une seule fois : elle est ensuite
- * enregistrée en version 2, donc ce qu'on retire ensuite reste retiré). Une grille entièrement personnelle (aucune des catégories d'origine) n'est pas
- * touchée, et on ne dépasse jamais MAX_GRID_CELLS.
+ * Grille d'une version précédente (`from` : 1 = neuf cases, 2 = seize cases de départ), mise à niveau UNE seule fois (elle est ensuite enregistrée en
+ * version 3 : ce qu'on retire après reste retiré) :
+ *  • jamais touchée (exactement les cases de départ de sa version, dans leur ordre) → elle prend la disposition de la grille de départ actuelle
+ *    (l'anime de l'année en grande case, les nouveaux prix à côté) ; chaque animé et chaque nom restent sur leur catégorie ;
+ *  • déjà arrangée (cases ajoutées, retirées ou déplacées) → on ne touche pas à l'ordre : les nouvelles cases de départ s'ajoutent à la suite, sans
+ *    jamais redonner une case de départ qu'elle avait retirée ;
+ *  • entièrement personnelle (aucune des catégories de départ de sa version) → inchangée.
+ * On ne dépasse jamais MAX_GRID_CELLS.
  */
-function upgradeGrid(grid, idGen) {
-  if(!grid.cells.some(c => LEGACY_GRID_KEYS.includes(c.key))) return grid;
+function upgradeGrid(grid, from, idGen) {
+  const previous = PREVIOUS_START_KEYS[from] || PREVIOUS_START_KEYS[1];
+  if(!grid.cells.some(c => previous.includes(c.key))) return grid;
+  const fresh = (key) => ({ id: idGen(), key, label: null, anime: null });
+  const keys = grid.cells.map(c => c.key);
+  if(keys.length === previous.length && keys.every((k, i) => k === previous[i])) {
+    const byKey = new Map(grid.cells.map(c => [c.key, c]));
+    const rest = grid.cells.filter(c => !DEFAULT_GRID_KEYS.includes(c.key));           // (aucune aujourd'hui : filet si le départ perd une catégorie un jour)
+    return { ...grid, cells: [...DEFAULT_GRID_KEYS.map(key => byKey.get(key) || fresh(key)), ...rest].slice(0, MAX_GRID_CELLS) };
+  }
   const have = usedCategories(grid);
   const room = Math.max(0, MAX_GRID_CELLS - grid.cells.length);
-  const added = DEFAULT_GRID_KEYS.filter(key => !LEGACY_GRID_KEYS.includes(key) && !have.has(key)).slice(0, room);
-  return { ...grid, cells: [...grid.cells, ...added.map(key => ({ id: idGen(), key, label: null, anime: null }))] };
+  const added = DEFAULT_GRID_KEYS.filter(key => !previous.includes(key) && !have.has(key)).slice(0, room);
+  return { ...grid, cells: [...grid.cells, ...added.map(fresh)] };
 }
 
 /** Grille relue du stockage (texte JSON ou objet) : tout ce qui est abîmé est écarté ; rien d'exploitable → grille par défaut. */
@@ -353,7 +421,8 @@ export function sanitizeGrid(raw, idGen = makeCellId) {
   }).filter(Boolean);
   if(!cells.length) return defaultGrid(idGen);
   const grid = { v: GRID_VERSION, title: cleanText(data?.title, MAX_TITLE_LENGTH), cells };
-  return Number(data?.v) >= GRID_VERSION ? grid : upgradeGrid(grid, idGen);
+  const version = Number(data?.v);                       // pas de numéro (tout premier format) ou numéro illisible : version 1
+  return version >= GRID_VERSION ? grid : upgradeGrid(grid, version >= 2 ? 2 : 1, idGen);
 }
 
 // ── Sauvegarde sur l'appareil (par pseudo) : la grille et le brouillon du top 3 ────────────────────────────────────────────────────
@@ -365,6 +434,17 @@ export function readGrid(storage, username, idGen) {
 }
 export function writeGrid(storage, username, grid) {
   try { storage?.setItem?.(gridKey(username), JSON.stringify(grid)); } catch { /* stockage plein ou bloqué */ }
+}
+
+// Taille choisie (petite ou grande) : gardée à part de la grille, par pseudo — le format de la grille enregistrée (v: 3) ne change pas.
+export const gridSizeKey = (username) => `animood_awards2026_gridsize:${username || "anon"}`;
+export const sanitizeGridSize = (size) => (GRID_SIZES.includes(size) ? size : DEFAULT_GRID_SIZE);
+/** Taille de grille choisie ; à défaut ou si illisible : la grande, comme avant l'arrivée de la petite. */
+export function readGridSize(storage, username) {
+  try { return sanitizeGridSize(storage?.getItem?.(gridSizeKey(username))); } catch { return DEFAULT_GRID_SIZE; }
+}
+export function writeGridSize(storage, username, size) {
+  try { storage?.setItem?.(gridSizeKey(username), sanitizeGridSize(size)); } catch { /* stockage plein ou bloqué */ }
 }
 
 /** Brouillon du top 3 : { slots: [animé|null ×3], savedIds: [3 identifiants] | null } — savedIds = ce que le serveur a déjà reçu. */

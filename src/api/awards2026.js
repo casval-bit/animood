@@ -4,7 +4,7 @@
 // Si la table des votes n'a pas encore été créée dans Supabase, l'espace reste utilisable : le vote est gardé sur l'appareil
 // (localStorage) et l'écran de résultats explique que le vote de la communauté arrive (réponse `missing: true`, jamais d'erreur).
 import { sb } from "./supabase.js";
-import { AWARDS_YEAR, FORMAT_GROUPS, ballotFromRow, normalizePicks, isEligible2026, buildRanking, buildPodium } from "../utils/awards2026.js";
+import { AWARDS_YEAR, FORMAT_GROUPS, ORIGIN_OTHER, ballotFromRow, normalizePicks, isEligible2026, buildRanking, buildPodium } from "../utils/awards2026.js";
 
 export const AWARDS_SELECT = "mal_id,title,title_en,image_url,large_image,score,year,type,popularity,rating,genres,themes,aired_from,anime_season_label,country";
 const BALLOT_SELECT = "username,pick1,pick2,pick3";
@@ -23,14 +23,17 @@ const typeFilter = (formatId) => {
   return `&type=in.(${group.types.map(t => (/\s/.test(t) ? `"${t}"` : t)).join(",")})`;
 };
 
+// Filtre « origine » du sélecteur : « other » = hors Japon (donghua chinois, animation coréenne…). Dans anime_cache, `country` vaut « JP » pour le Japon.
+const originFilter = (origin) => (origin === ORIGIN_OTHER ? "&country=neq.JP" : "");
+
 /**
  * Animés de 2026, tous formats et toutes origines (Japon, Chine, Corée…).
- * `q` : texte cherché dans le titre ; `format` : id d'un groupe de FORMAT_GROUPS ; `sort` : "popular" (rang MAL) | "score".
+ * `q` : texte cherché dans le titre ; `format` : id d'un groupe de FORMAT_GROUPS ; `origin` : "all" | "other" (hors Japon) ; `sort` : "popular" (rang MAL) | "score".
  * Renvoie les lignes éligibles (années / types vérifiés une seconde fois côté appli), `hasMore` (reste-t-il des pages ?) et `next` (décalage de la page suivante).
  */
-export async function searchAnime2026({ q = "", format = "all", sort = "popular", limit = 36, offset = 0 } = {}) {
+export async function searchAnime2026({ q = "", format = "all", origin = "all", sort = "popular", limit = 36, offset = 0 } = {}) {
   const text = String(q || "").trim().replace(/[*,()"]/g, " ").replace(/\s+/g, " ").trim();
-  let path = `anime_cache?year=eq.${AWARDS_YEAR}${typeFilter(format)}&select=${AWARDS_SELECT}`;
+  let path = `anime_cache?year=eq.${AWARDS_YEAR}${typeFilter(format)}${originFilter(origin)}&select=${AWARDS_SELECT}`;
   if(text.length >= 2) path += `&or=(title.ilike.*${enc(text)}*,title_en.ilike.*${enc(text)}*)`;
   path += sort === "score" ? "&order=score.desc.nullslast,popularity.asc.nullslast" : "&order=popularity.asc.nullslast,score.desc.nullslast";
   path += `&limit=${limit + 1}&offset=${offset}`;

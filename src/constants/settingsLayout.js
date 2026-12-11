@@ -5,7 +5,7 @@
 //   Préférences   : thème, couleurs, langue            (ce qu'on règle une fois pour toutes)
 //   Profil        : avatar, pseudo, cadre, bannière, badge   (ce que les autres voient de toi)
 //   Confidentialité : qui voit ton profil, membres bloqués
-//   Notifications : ce qui te prévient (cloche)
+//   Notifications : ce qui te prévient (cloche) et le son qui l'accompagne
 //   Sons          : effets sonores               (bureau)
 //   Streaming     : plateformes, région, VPN      (bureau)
 //   Données       : imports AniList / MyAnimeList

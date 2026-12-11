@@ -1,10 +1,11 @@
 // ─── Affiche d'animé (tierlist, grille et top 3 AniMood 2026) ────────────────────────────────────────────────────────────────
 // Essaie image_url puis large_image ; si rien ne charge, écrit le titre sur la case. L'attribut data-raw donne l'adresse d'origine
 // à l'export en image (voir utils/posterExport.js), qui relit les affiches via un proxy.
+// `big` : grande affiche (la grande case de l'anime de l'année) → on essaie d'abord large_image, la petite image serait floue à cette taille.
 import { useState } from "react";
 
-export function Poster({ anime, name, w = 62 }) {
-  const sources = [anime?.image_url, anime?.large_image].filter(Boolean);
+export function Poster({ anime, name, w = 62, big = false }) {
+  const sources = (big ? [anime?.large_image, anime?.image_url] : [anime?.image_url, anime?.large_image]).filter(Boolean);
   const id = sources.join("|");
   const [failed, setFailed] = useState({ id, n: 0 });
   const i = failed.id === id ? failed.n : 0;             // autre affiche dans la même case (ex. case de la grille changée) : on repart de la 1re adresse

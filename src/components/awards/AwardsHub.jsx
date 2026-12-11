@@ -120,7 +120,7 @@ export function AwardsHub({ onClose, initialTab = "top3" }) {
   const data = useAwardsData(myUsername);
   const [tab, setTab] = useState(initialTab);
   const [visited, setVisited] = useState(() => new Set([initialTab]));
-  const [picker, setPicker] = useState(null);                  // { title, taken, resolve }
+  const [picker, setPicker] = useState(null);                  // { title, taken, format?, origin?, resolve }
 
   const changeTab = (id) => { setTab(id); setVisited(v => (v.has(id) ? v : new Set(v).add(id))); };
   const pickAnime = useCallback((opts) => new Promise((resolve) => setPicker({ ...opts, resolve })), []);
@@ -149,7 +149,7 @@ export function AwardsHub({ onClose, initialTab = "top3" }) {
             {pane("grid", <GridPanel pickAnime={pickAnime} />)}
           </div>
           {picker && (
-            <AnimePicker2026 title={picker.title} taken={picker.taken}
+            <AnimePicker2026 title={picker.title} taken={picker.taken} initialFormat={picker.format} initialOrigin={picker.origin}
               onPick={(row) => picker.resolve(row)}
               onClose={() => { picker.resolve(null); setPicker(null); }} />
           )}

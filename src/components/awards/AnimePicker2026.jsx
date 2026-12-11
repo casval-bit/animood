@@ -9,7 +9,7 @@ import { useApp } from "../../context/useApp.js";
 import { useModalBack } from "../../hooks/useModalBack.js";
 import { awardsText } from "../../constants/awardsI18n.js";
 import { searchAnime2026, fetchMyAnime2026 } from "../../api/awards2026.js";
-import { FORMAT_GROUPS, formatGroupOf, animeName } from "../../utils/awards2026.js";
+import { FORMAT_GROUPS, ORIGIN_OTHER, formatGroupOf, isOutsideJapan, animeName } from "../../utils/awards2026.js";
 import { Poster } from "../Poster.jsx";
 
 const FORMAT_LABEL = { all: "formatAll", tv: "formatTv", movie: "formatMovie", ova: "formatOva", ona: "formatOna" };
@@ -26,8 +26,10 @@ const chip = (active) => ({
  * `taken` (facultatif) : Map(mal_id → rang 1..3) des animés déjà choisis ailleurs ; ils restent choisissables (l'appelant échange les places).
  * `onPick(row)` : appelé une seule fois avec la ligne du catalogue, dès le clic. `onClose()` : appelé ensuite, quand la fenêtre est vraiment fermée
  * (après un choix comme après « ← », Échap ou le bouton « retour » de l'appareil) — l'entrée d'historique du sélecteur est toujours retirée.
+ * `initialFormat` / `initialOrigin` (facultatifs) : filtres déjà posés à l'ouverture, ex. la case « Meilleur film » ouvre sur « Films » et la case
+ * « Meilleur donghua » sur « Hors Japon » (voir CATEGORY_FILTERS dans utils/awards2026.js) ; la personne peut les changer.
  */
-export function AnimePicker2026({ title, onPick, onClose, taken }) {
+export function AnimePicker2026({ title, onPick, onClose, taken, initialFormat = "all", initialOrigin = "all" }) {
   const { lang } = useLang();
   const { me } = useApp();
   const t = awardsText(lang);
@@ -41,7 +43,8 @@ export function AnimePicker2026({ title, onPick, onClose, taken }) {
   };
 
   const [q, setQ] = useState("");
-  const [format, setFormat] = useState("all");
+  const [format, setFormat] = useState(() => (FORMAT_GROUPS.some(g => g.id === initialFormat) ? initialFormat : "all"));
+  const [origin, setOrigin] = useState(initialOrigin === ORIGIN_OTHER ? ORIGIN_OTHER : "all");        // « other » = hors Japon (donghua, animation coréenne…)
   const [sort, setSort] = useState("popular");
   const [mineOnly, setMineOnly] = useState(false);
   const [rows, setRows] = useState([]);
@@ -52,8 +55,17 @@ export function AnimePicker2026({ title, onPick, onClose, taken }) {
   const [mineRows, setMineRows] = useState(null);        // mes animés de 2026 (chargés une fois, au premier clic sur « Ma liste »)
   const reqId = useRef(0);
   const inputRef = useRef(null);
+  const chipsRef = useRef(null);
 
   useEffect(() => { inputRef.current?.focus({ preventScroll: true }); }, []);
+
+  // Filtre déjà posé à l'ouverture (case Film, ONA, OVA ou Donghua) : la rangée de puces défile sur un petit écran, on amène la puce active à l'écran
+  // pour que la personne voie pourquoi la liste est filtrée (et puisse le retirer).
+  useEffect(() => {
+    if(initialFormat === "all" && initialOrigin !== ORIGIN_OTHER) return;
+    const on = chipsRef.current?.querySelectorAll('[aria-pressed="true"]');
+    on?.[on.length - 1]?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [initialFormat, initialOrigin]);
 
   // Recherche serveur (hors « Ma liste ») : légère attente pendant la frappe, réponses périmées ignorées
   useEffect(() => {
@@ -62,20 +74,20 @@ export function AnimePicker2026({ title, onPick, onClose, taken }) {
     const timer = setTimeout(async () => {
       setLoading(true); setError(false);
       try {
-        const res = await searchAnime2026({ q, format, sort, limit: PAGE_SIZE, offset: 0 });
+        const res = await searchAnime2026({ q, format, origin, sort, limit: PAGE_SIZE, offset: 0 });
         if(id !== reqId.current) return;
         setRows(res.rows); setNext(res.next); setHasMore(res.hasMore);
       } catch { if(id === reqId.current) { setRows([]); setError(true); } }
       if(id === reqId.current) setLoading(false);
     }, q.trim().length >= 2 ? 280 : 0);
     return () => clearTimeout(timer);
-  }, [q, format, sort, mineOnly]);
+  }, [q, format, origin, sort, mineOnly]);
 
   const loadMore = async () => {
     const id = ++reqId.current;
     setLoading(true);
     try {
-      const res = await searchAnime2026({ q, format, sort, limit: PAGE_SIZE, offset: next });
+      const res = await searchAnime2026({ q, format, origin, sort, limit: PAGE_SIZE, offset: next });
       if(id !== reqId.current) return;
       setRows(prev => { const seen = new Set(prev.map(r => r.mal_id)); return [...prev, ...res.rows.filter(r => !seen.has(r.mal_id))]; });
       setNext(res.next); setHasMore(res.hasMore);
@@ -99,9 +111,10 @@ export function AnimePicker2026({ title, onPick, onClose, taken }) {
     const text = q.trim().toLowerCase();
     const group = FORMAT_GROUPS.find(g => g.id === format);
     return (mineRows || [])
-      .filter(r => (!text || animeName(r).toLowerCase().includes(text) || String(r.title || "").toLowerCase().includes(text)) && (!group?.types || formatGroupOf(r.type) === group.id))
+      .filter(r => (!text || animeName(r).toLowerCase().includes(text) || String(r.title || "").toLowerCase().includes(text)) && (!group?.types || formatGroupOf(r.type) === group.id)
+        && (origin !== ORIGIN_OTHER || isOutsideJapan(r)))
       .sort((a, b) => sort === "score" ? (b.score || 0) - (a.score || 0) : (a.popularity || 9e9) - (b.popularity || 9e9));
-  }, [mineOnly, rows, mineRows, q, format, sort]);
+  }, [mineOnly, rows, mineRows, q, format, origin, sort]);
 
   const empty = !loading && !error && shown.length === 0;
 
@@ -120,10 +133,13 @@ export function AnimePicker2026({ title, onPick, onClose, taken }) {
         <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} placeholder={t.pickerSearch} aria-label={t.pickerSearch} data-testid="awards-picker-search"
           style={{ width: "100%", boxSizing: "border-box", minHeight: 40, padding: "8px 12px", borderRadius: 10, fontSize: 13, color: "var(--text-1)",
             border: "1px solid rgba(var(--ac-8b5cf6),0.28)", background: "rgba(var(--fg-rgb),0.05)", outline: "none" }} />
-        <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
+        <div ref={chipsRef} style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
           {FORMAT_GROUPS.map(g => (
             <button key={g.id} type="button" onClick={() => setFormat(g.id)} style={chip(format === g.id)} aria-pressed={format === g.id}>{t[FORMAT_LABEL[g.id]]}</button>
           ))}
+          <span aria-hidden="true" style={{ width: 1, background: "rgba(var(--ac-8b5cf6),0.2)", flexShrink: 0 }} />
+          <button type="button" onClick={() => setOrigin(o => (o === ORIGIN_OTHER ? "all" : ORIGIN_OTHER))} style={chip(origin === ORIGIN_OTHER)}
+            aria-pressed={origin === ORIGIN_OTHER} title={t.originOtherHint} data-testid="awards-picker-origin">🌏 {t.originOther}</button>
         </div>
         <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
           <button type="button" onClick={toggleMine} style={chip(mineOnly)} aria-pressed={mineOnly} data-testid="awards-picker-mine">📚 {t.pickerMine}</button>
@@ -135,7 +151,7 @@ export function AnimePicker2026({ title, onPick, onClose, taken }) {
 
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "6px 12px 14px" }}>
         {error && <div style={{ padding: "26px 0", textAlign: "center", fontSize: 12, color: "var(--text-4)" }}>{t.resultsError}</div>}
-        {empty && <div style={{ padding: "26px 0", textAlign: "center", fontSize: 12, color: "var(--text-4)" }}>{mineOnly ? t.pickerMineNone : t.pickerNone}</div>}
+        {empty && <div style={{ padding: "26px 0", textAlign: "center", fontSize: 12, color: "var(--text-4)" }}>{mineOnly ? t.pickerMineNone : origin === ORIGIN_OTHER ? t.pickerNoneAbroad : t.pickerNone}</div>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))", gap: 10 }}>
           {shown.map(a => {
             const rank = taken?.get(a.mal_id);
