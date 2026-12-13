@@ -5,8 +5,10 @@ import { BookmarkIcon } from "../components/ui.jsx";
 import { HudCard, HudTitle } from "./profileHud.jsx";
 import { useHudCss } from "./hudCss.js";
 import { withAlpha } from "../utils/withAlpha.js";
+import { thumbUrl } from "../utils/posterImage.js";
 
-const posterOf = (a) => a?.images?.jpg?.large_image_url || a?.images?.jpg?.image_url || a?.image_url || a?.large_image;
+// vignettes de 54 × 78 px : le format moyen suffit (voir utils/posterImage.js)
+const posterOf = thumbUrl;
 
 // Éventail d'affiches qui se chevauchent
 function Fan({ ids, animeCache, color }) {

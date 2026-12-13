@@ -58,12 +58,14 @@ export async function serve(outDir) {
  * Ouvre l'appli dans un nouveau contexte de navigateur.
  *   user  : pseudo du membre connecté (session Supabase injectée) ; `guest: true` : visiteur sans compte (mode invité)
  *   path  : adresse à ouvrir (ex. "/anime/7")        desktop : simule l'appli de bureau       touch : téléphone (pas de survol)
+ *   dpr   : densité de pixels de l'écran (2 = écran « retina » / téléphone récent) ; 1 par défaut
  *   now   : fige la date de la page (Date, millisecondes ou texte) : pour un écran qui dépend du jour (le bloc de fin d'année s'arrête le 15 janvier 2027) ; les minuteries continuent de tourner
  * Renvoie { page, ctx, errors } ; `errors` collecte les erreurs de la page (pageerror et console.error hors réseau).
  */
-export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now } = {}) {
+export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now, dpr } = {}) {
   const ctx = await browser.newContext({
     viewport, locale: lang === "fr" ? "fr-FR" : "en-US", serviceWorkers: "block",
+    ...(dpr ? { deviceScaleFactor: dpr } : {}),
     ...(touch ? { hasTouch: true, isMobile: true } : {}),
   });
   if (now !== undefined) await ctx.clock.setFixedTime(now);

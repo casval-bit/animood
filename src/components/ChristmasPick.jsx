@@ -3,6 +3,7 @@ import { sb } from "../api/supabase.js";
 import { supabaseRowToAnime } from "../api/jikan.js";
 import { useSound } from "../context/SoundContext.jsx";
 import { GLASS, GLASS_STYLE } from "../constants/theme.js";
+import { thumbUrl } from "../utils/posterImage.js";
 import { CHRISTMAS_PICKS, CHRISTMAS_I18N, isChristmasSeason } from "../constants/christmasI18n.js";
 
 const COLS = "mal_id,title,title_en,score,year,episodes,duration,type,status,image_url,large_image,genres,themes,studios";
@@ -40,7 +41,7 @@ export function ChristmasPick({ lang, onOpenDetail }) {
     setGift(pool[Math.floor(Math.random() * pool.length)]);
   };
   const title = (a) => (lang === "en" && a.title_en) || a.title;
-  const img = (a) => a.images?.jpg?.large_image_url || a.images?.jpg?.image_url;
+  const img = thumbUrl;                       // 96 à 112 px de large : le format moyen suffit
 
   return (
     <div className={`relative mb-8 overflow-hidden p-5 animate-slide-up sm:p-6 ${GLASS}`}

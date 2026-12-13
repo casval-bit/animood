@@ -29,9 +29,10 @@ import { GuestSignInCard } from "./GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
 import { ShareButton } from "./ShareButton.jsx";
 import { linkPath } from "../utils/shareLinks.js";
+import { BANNER_FALLBACK, PERSON_FALLBACK, VOICE_FALLBACK } from "../utils/posterImage.js";
 import { withHighlightToggled } from "../utils/quickActions.js";
 
-const FALLBACK = "https://placehold.co/700x300/1a1a2e/818cf8?text=?";
+const FALLBACK = BANNER_FALLBACK;     // images de remplacement dessinées dans l'appli (plus de service extérieur)
 
 // ─── Anime Discussions ────────────────────────────────────────────────────────
 // The thread modals themselves are rendered by AnimeDetailModal, outside its
@@ -556,8 +557,8 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
                         <button key={i} onClick={() => setPersonModal(s.person?.mal_id)}
                           className="flex items-center justify-between rounded-lg border border-white/6 bg-white/3 px-2.5 py-1.5 text-left transition hover:bg-white/6">
                           <span className="flex items-center gap-2">
-                            <img src={s.person?.images?.jpg?.image_url || "https://placehold.co/28x28/1a1a2e/818cf8?text=?"} alt={s.person?.name}
-                              className="h-7 w-7 rounded-full object-cover" onError={e=>{e.target.src="https://placehold.co/28x28/1a1a2e/818cf8?text=?";}} />
+                            <img src={s.person?.images?.jpg?.image_url || PERSON_FALLBACK} alt={s.person?.name}
+                              className="h-7 w-7 rounded-full object-cover" onError={e=>{e.target.src=PERSON_FALLBACK;}} />
                             <span className="text-xs font-semibold text-slate-200">{s.person?.name}</span>
                           </span>
                           <span className="text-[10px] text-slate-500">{s.positions?.slice(0,1).join(", ")}</span>
@@ -574,13 +575,13 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
                         const va = c.voice_actors?.find(v => v.language === "Japanese");
                         return (
                           <div key={i} className="w-16 shrink-0 text-center">
-                            <img src={c.character?.images?.jpg?.image_url || "https://placehold.co/52x52/1a1a2e/818cf8?text=?"} alt={c.character?.name}
-                              className="mx-auto mb-1 h-13 w-13 rounded-full border-2 border-white/10 object-cover" onError={e=>{e.target.src="https://placehold.co/52x52/1a1a2e/818cf8?text=?";}} />
+                            <img src={c.character?.images?.jpg?.image_url || PERSON_FALLBACK} alt={c.character?.name}
+                              className="mx-auto mb-1 h-13 w-13 rounded-full border-2 border-white/10 object-cover" onError={e=>{e.target.src=PERSON_FALLBACK;}} />
                             <div className="mb-1 truncate text-[8px] text-slate-400">{c.character?.name?.split(" ").slice(-1)[0]}</div>
                             {va && (
                               <button onClick={() => setPersonModal(va.person?.mal_id)}>
-                                <img src={va.person?.images?.jpg?.image_url || "https://placehold.co/36x36/1a1a2e/c084fc?text=?"} alt={va.person?.name}
-                                  className="mx-auto h-9 w-9 rounded-full border-2 border-purple-400/40 object-cover" onError={e=>{e.target.src="https://placehold.co/36x36/1a1a2e/c084fc?text=?";}} />
+                                <img src={va.person?.images?.jpg?.image_url || VOICE_FALLBACK} alt={va.person?.name}
+                                  className="mx-auto h-9 w-9 rounded-full border-2 border-purple-400/40 object-cover" onError={e=>{e.target.src=VOICE_FALLBACK;}} />
                               </button>
                             )}
                           </div>

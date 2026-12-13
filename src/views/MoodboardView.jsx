@@ -15,6 +15,7 @@ import { ChipGroup, StatPill, StarRatingDisplay, GradientButton, QuickActionIcon
 import { MOODBOARD_I18N } from "../constants/moodboardI18n.js";
 import { isDesktopApp } from "../utils/streamingLinks.js";
 import { quickProps } from "../utils/quickActions.js";
+import { posterImgProps, POSTER_SIZES } from "../utils/posterImage.js";
 import { isWebDesktop } from "../utils/installedApp.js";
 import { MoodStage } from "../components/MoodStage.jsx";
 import { ChristmasPick } from "../components/ChristmasPick.jsx";
@@ -178,7 +179,6 @@ function MoodGuideTile({ onClick, t }) {
 }
 
 function MoodResultCard({ anime, selectedMoods, onClick, friendUsers, friendStat, t }) {
-  const img = anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || anime.image_url || anime.large_image;
   const genres = (anime.genres || []).map(g => g.name || g).slice(0, 2);
   const hasFriendHighlight = (friendUsers && friendUsers.length > 0) || !!friendStat;
   return (
@@ -189,11 +189,9 @@ function MoodResultCard({ anime, selectedMoods, onClick, friendUsers, friendStat
       style={{...GLASS_STYLE, border: hasFriendHighlight ? "2px solid #ef4444" : undefined,
         boxShadow: hasFriendHighlight ? "0 0 16px rgba(239,68,68,0.3)" : undefined}}>
       <div className="relative aspect-2/3 w-full overflow-hidden bg-black/20">
-        <img
-          src={img || "https://placehold.co/300x450/1a1a2e/818cf8?text=?"}
+        <img {...posterImgProps(anime, { sizes: POSTER_SIZES.hero, priority: true })}
           alt={anime.title}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-          onError={e => { e.target.src = "https://placehold.co/300x450/1a1a2e/818cf8?text=?"; }}
         />
         <QuickActionIcons anime={anime} />
         {hasFriendHighlight && (

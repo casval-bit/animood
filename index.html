@@ -37,6 +37,17 @@
     <meta name="apple-mobile-web-app-title" content="AniMood" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- ─── Connexions ouvertes d'avance ────────────────────────────────────────────────────────────
+         Le navigateur ouvre (DNS + connexion sécurisée) ces serveurs PENDANT qu'il télécharge le code de l'appli, au lieu d'attendre la première
+         requête : 100 à 300 ms de gagnés sur la 1re affiche et sur la 1re donnée. Les affiches viennent du serveur d'images de MyAnimeList ;
+         la base Supabase est appelée avec « crossorigin » (requêtes de données), pas les images. Les serveurs moins utilisés : dns-prefetch seul.
+         Si l'adresse de la base change (VITE_SUPABASE_URL), la mettre à jour ici aussi (src/api/supabase.js). -->
+    <link rel="preconnect" href="https://cdn.myanimelist.net" />
+    <link rel="preconnect" href="https://pjkvhhxwjzpmxmhdhwcp.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://s4.anilist.co" />
+    <link rel="dns-prefetch" href="https://api.jikan.moe" />
+    <link rel="dns-prefetch" href="https://res.cloudinary.com" />
   </head>
   <body>
     <div id="root"></div>

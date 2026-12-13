@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, MockDb, seedAnime, buildSite, serve, openApp, shot, until, OUT } from "./support.mjs";
 import { EDITORIAL_ARTICLES } from "../../src/constants/editorialArticles.js";
+import { LITE_COLUMNS } from "../../src/utils/animeLiteQuery.js";
 
 let browser, site, tmp, baseUrl;
 
@@ -637,3 +638,118 @@ scenario("classement : sur téléphone, les quatre onglets tiennent dans l'écra
     const rowBox = await page.locator('[data-testid="ranking-row"]').first().boundingBox();
     assert.ok(rowBox.x >= 0 && rowBox.x + rowBox.width <= 360, `la ligne tient dans l'écran (x ${Math.round(rowBox.x)}, largeur ${Math.round(rowBox.width)})`);
   });
+
+// ─── 10. Affiches rapides (v.15.07) ───────────────────────────────────────────────────────────────────────────────────────────────
+// Bonne taille d'affiche selon l'écran (moyen d'abord, grand pour un écran dense), repli dessiné dans l'appli quand un fichier ne charge pas
+// (jamais de service extérieur), et un profil qui charge ses affiches en UNE requête légère au lieu d'une fiche complète par animé.
+const svgDot = (fill) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='60' height='84'><rect width='60' height='84' fill='${fill}'/></svg>`);
+const MAL = (n, big) => `https://cdn.myanimelist.net/images/anime/${n}/${n}${big ? "l" : ""}.jpg`;
+const SMALL3 = svgDot("#cc3333"), LARGE3 = svgDot("#33cc33"), ONLY4 = svgDot("#3333cc");
+const seedPosters = (db) => {
+  const row = (id) => db.t.anime_cache.find((r) => r.mal_id === id);
+  Object.assign(row(1), { score: 9.95, image_url: null, large_image: null });                 // aucune affiche connue
+  Object.assign(row(2), { score: 9.94, image_url: MAL(2), large_image: MAL(2, true) });       // deux fichiers MAL, injoignables ici (Internet est coupé dans les tests)
+  Object.assign(row(3), { score: 9.93, image_url: SMALL3, large_image: LARGE3 });             // deux tailles qui chargent
+  Object.assign(row(4), { score: 9.92, image_url: ONLY4, large_image: ONLY4 });               // une seule taille (cas des affiches AniList)
+};
+
+scenario("affiches : bonne taille selon l'écran, fausse affiche dessinée en local, jamais de service extérieur", { seed: seedPosters }, async ({ page, ctx }) => {
+  const asked = [];
+  ctx.on("request", (r) => asked.push(r.url()));
+  await ready(page);
+  await tab(page, /Search/).click();
+  const img = (id) => page.locator(`[data-quick-anime="${id}"] img`).locator("visible=true").first();   // le profil, masqué derrière, a aussi des affiches
+  await seen(img(3), 20_000);
+
+  // deux tailles : le moyen sert de src, les deux sont proposés au navigateur (qui choisit selon l'écran, voir le test « écran dense »)
+  const three = await img(3).evaluate((el) => ({ src: el.getAttribute("src"), srcset: el.getAttribute("srcset"), sizes: el.getAttribute("sizes") }));
+  assert.equal(three.src, SMALL3);
+  assert.equal(three.srcset, `${SMALL3} 225w, ${LARGE3} 425w`, "les deux fichiers sont proposés au navigateur");
+  assert.match(three.sizes, /200px$/, "largeur d'affichage indiquée");
+
+  // une seule taille (identique) : rien à proposer
+  assert.equal(await img(4).getAttribute("srcset"), null);
+  assert.equal(await img(4).getAttribute("src"), ONLY4);
+
+  // aucune affiche connue : fausse affiche intégrée, tout de suite
+  assert.match(await img(1).getAttribute("src"), /^data:image\/svg\+xml,/);
+
+  // les deux fichiers MAL de l'animé 2 sont injoignables : le moyen, puis le grand, puis la fausse affiche (sans boucle)
+  assert.ok(await until(async () => /^data:image\/svg\+xml,/.test(await img(2).getAttribute("src")), 15_000), "fausse affiche en dernier recours");
+  assert.ok(asked.includes(MAL(2)) && asked.includes(MAL(2, true)), "les deux tailles ont été essayées");
+  assert.ok(asked.indexOf(MAL(2)) < asked.indexOf(MAL(2, true)), "le moyen d'abord");
+  assert.equal(await img(2).getAttribute("srcset"), null, "plus de srcset : le navigateur ne rechoisit pas");
+
+  // première rangée : chargée tout de suite et en priorité ; le reste : à la demande
+  assert.equal(await img(1).getAttribute("fetchpriority"), "high");
+  assert.equal(await img(1).getAttribute("loading"), "eager");
+  const last = page.locator("[data-quick-anime] img").locator("visible=true").last();
+  assert.equal(await last.getAttribute("loading"), "lazy", "les affiches plus bas ne se chargent qu'en approchant");
+
+  // jamais de service extérieur de fausses affiches
+  await page.waitForTimeout(500);
+  assert.deepEqual(asked.filter((u) => /placehold\.co/.test(u)), [], "aucune requête vers placehold.co");
+});
+
+const JOURNAL_IDS = Array.from({ length: 45 }, (_, i) => 10 + i);
+const seedJournal = (db) => {
+  Object.assign(aliceOf(db), { watched: [...JOURNAL_IDS, 9999], statuses: {}, favorites: [null, null, null, null, null], highlights: [], custom_lists: [] });   // 9999 : absent de la base
+};
+const animeRequests = (ctx) => {
+  const asked = [];
+  ctx.on("request", (r) => { if (/\/rest\/v1\/anime_cache/.test(r.url())) asked.push(decodeURIComponent(r.url())); });
+  return asked;
+};
+
+scenario("profil : le Journal charge ses affiches par une requête groupée et légère, pas une fiche complète par animé", { seed: seedJournal }, async ({ page, ctx }) => {
+  const asked = animeRequests(ctx);
+  await ready(page);
+  await tab(page, /Profil/).click();
+  await page.getByRole("button", { name: /Journal/ }).first().click();
+  const shown = () => page.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-quick-anime="${id}"] img`)).length, JOURNAL_IDS);
+  assert.ok(await until(async () => (await shown()) === JOURNAL_IDS.length, 20_000), `les ${JOURNAL_IDS.length} affiches s'affichent (${await shown()})`);
+
+  // avant : 46 requêtes (une par animé, fiche complète). Maintenant : quelques requêtes groupées, sans les colonnes lourdes.
+  const grouped = asked.filter((u) => u.includes(`select=${LITE_COLUMNS}`));                 // (le reste : d'autres écrans, comme les genres des badges)
+  const single = asked.filter((u) => /mal_id=eq\./.test(u));
+  assert.ok(grouped.length >= 1 && grouped.length <= 3, `requêtes groupées : ${grouped.length}\n${asked.join("\n")}`);
+  assert.ok(single.every((u) => /mal_id=eq\.9999\b/.test(u)), `seul l'animé absent de la base est redemandé seul :\n${single.join("\n")}`);
+  for (const u of grouped) assert.ok(!/synopsis|characters|staff|streaming|trailer/.test(u.split("select=")[1]), `colonnes légères uniquement : ${u}`);
+  const ids = new Set(grouped.flatMap((u) => (/mal_id=in\.\(([\d,]+)\)/.exec(u)?.[1] || "").split(",").map(Number)));
+  assert.ok(JOURNAL_IDS.every((id) => ids.has(id)), "tous les animés du journal sont dans les requêtes groupées");
+
+  // l'animé absent de la base ne bloque rien : pas d'erreur, les autres affiches sont là, et la fiche d'un animé s'ouvre toujours
+  await page.locator('[data-quick-anime="12"]').first().click();
+  await seen(modal(page).getByText(/Anime 12/), 30_000);
+  assert.equal(await crashes(page), 0, "aucune page de secours");
+});
+
+scenario("profil d'un autre membre : ses affiches arrivent aussi par une requête groupée", { path: "/u/bob" }, async ({ page, ctx }) => {
+  const asked = animeRequests(ctx);
+  await seen(page.getByText(/Je regarde tout/), 30_000);
+  assert.ok(await until(async () => (await page.locator('[data-quick-anime="5"] img').count()) >= 1, 20_000), "le top 5 de bob s'affiche");
+  const single = asked.filter((u) => /mal_id=eq\./.test(u));
+  assert.ok(asked.some((u) => u.includes(`select=${LITE_COLUMNS}`)), "une requête groupée légère");
+  assert.deepEqual(single, [], "aucune fiche complète demandée animé par animé");
+});
+
+scenario("affiches : sur un écran normal (1×) le format moyen est demandé d'abord, le grand sert de secours", { seed: seedPosters }, async ({ page, ctx }) => {
+  // (cette fois les fichiers sont de vraies adresses MAL : un navigateur choisit à part les images intégrées)
+  const asked = [];
+  ctx.on("request", (r) => { if ([MAL(2), MAL(2, true)].includes(r.url())) asked.push(r.url()); });   // (la page en demande d'autres : articles, etc.)
+  await ready(page);
+  await tab(page, /Search/).click();
+  assert.ok(await until(async () => asked.includes(MAL(2)) && asked.includes(MAL(2, true)), 15_000), "les deux fichiers sont essayés l'un après l'autre (Internet coupé)");
+  assert.equal(asked[0], MAL(2), "écran normal : le fichier moyen est demandé en premier, pas le grand (3 à 4 fois plus lourd)");
+});
+
+scenario("affiches : sur un écran dense (2×) le grand format est demandé d'abord, le moyen sert de secours", { seed: seedPosters, dpr: 2 }, async ({ page, ctx }) => {
+  const asked = [];
+  ctx.on("request", (r) => { if ([MAL(2), MAL(2, true)].includes(r.url())) asked.push(r.url()); });   // (la page en demande d'autres : articles, etc.)
+  await ready(page);
+  await tab(page, /Search/).click();
+  assert.ok(await until(async () => asked.includes(MAL(2)) && asked.includes(MAL(2, true)), 15_000), "le grand puis le moyen sont essayés");
+  assert.equal(asked[0], MAL(2, true), "écran dense : le grand fichier d'abord (sinon l'affiche serait floue)");
+  const img = page.locator('[data-quick-anime="2"] img').locator("visible=true").first();
+  assert.ok(await until(async () => /^data:image\/svg\+xml,/.test(await img.getAttribute("src")), 15_000), "puis la fausse affiche, sans boucle");
+});

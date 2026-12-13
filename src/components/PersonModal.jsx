@@ -4,8 +4,9 @@ import { PERSON_MODAL_I18N } from "../constants/personModalI18n.js";
 import { jikan } from "../api/jikan.js";
 import { Spinner } from "./Spinner.jsx";
 import { Modal } from "./Modal.jsx";
+import { PERSON_FALLBACK } from "../utils/posterImage.js";
 
-const FALLBACK = "https://placehold.co/120x120/1a1a2e/818cf8?text=?";
+const FALLBACK = PERSON_FALLBACK;     // image dessinée dans l'appli (plus de service extérieur)
 
 export function PersonModal({ personId, onClose, onOpenDetail }) {
   const { lang } = useLang();

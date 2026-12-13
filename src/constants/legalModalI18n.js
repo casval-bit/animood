@@ -79,7 +79,7 @@ export const LEGAL_MODAL_I18N = {
       },
       {
         h: "Qui reçoit tes données",
-        p: "Prestataires qui font tourner AniMood : Supabase (base de données et connexion), Vercel (hébergement du site), Cloudinary (images envoyées), Google (connexion avec ton compte Google). Services appelés directement par ton navigateur, qui voient ton adresse IP : Jikan, AniList, AnimeThemes (données d'animés), YouTube (bandes-annonces, lecteur en mode renforcé de confidentialité), Google Fonts (police Inter), placehold.co (images de remplacement), GitHub (page de téléchargement et mises à jour de l'application de bureau). Aucun outil publicitaire ni de mesure d'audience n'est utilisé.",
+        p: "Prestataires qui font tourner AniMood : Supabase (base de données et connexion), Vercel (hébergement du site), Cloudinary (images envoyées), Google (connexion avec ton compte Google). Services appelés directement par ton navigateur, qui voient ton adresse IP : Jikan, AniList, AnimeThemes (données d'animés), YouTube (bandes-annonces, lecteur en mode renforcé de confidentialité), Google Fonts (police Inter), GitHub (page de téléchargement et mises à jour de l'application de bureau). Aucun outil publicitaire ni de mesure d'audience n'est utilisé.",
       },
       {
         h: "Transferts hors de l'Union européenne",
@@ -190,7 +190,7 @@ export const LEGAL_MODAL_I18N = {
       },
       {
         h: "Who receives your data",
-        p: "Providers that run AniMood: Supabase (database and sign-in), Vercel (website hosting), Cloudinary (uploaded images), Google (sign-in with your Google account). Services called directly by your browser, which can see your IP address: Jikan, AniList, AnimeThemes (anime data), YouTube (trailers, privacy-enhanced player), Google Fonts (Inter typeface), placehold.co (placeholder images), GitHub (download page and desktop app updates). No advertising or analytics tools are used.",
+        p: "Providers that run AniMood: Supabase (database and sign-in), Vercel (website hosting), Cloudinary (uploaded images), Google (sign-in with your Google account). Services called directly by your browser, which can see your IP address: Jikan, AniList, AnimeThemes (anime data), YouTube (trailers, privacy-enhanced player), Google Fonts (Inter typeface), GitHub (download page and desktop app updates). No advertising or analytics tools are used.",
       },
       {
         h: "Transfers outside the European Union",

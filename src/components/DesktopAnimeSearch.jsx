@@ -13,9 +13,10 @@ import { useLang } from "../context/useLang.js";
 import { sb } from "../api/supabase.js";
 import { jikan, supabaseRowToAnime } from "../api/jikan.js";
 import { Modal } from "./Modal.jsx";
+import { POSTER_FALLBACK } from "../utils/posterImage.js";
 import { GRADIENT_PRIMARY } from "../constants/theme.js";
 
-const FALLBACK = "https://placehold.co/64x92/1a1a2e/818cf8?text=?";
+const FALLBACK = POSTER_FALLBACK;     // fausse affiche dessinée dans l'appli (plus de service extérieur)
 
 const TXT = {
   fr: { heading: "Choisir un animé", ph: "Titre complet, quelques mots, romaji, anglais…", hint: "Pas besoin du titre exact : tape quelques mots, en romaji, en anglais ou en japonais.", none: "Aucun résultat", noneSub: "Essaie moins de mots, ou une autre orthographe.", all: "Tout", tv: "Séries", movie: "Films", ova: "OAV / Spéciaux", loading: "Recherche…", src: "résultats", src1: "résultat" },

@@ -8,5 +8,5 @@ export const SITE_INFO = {
   legalEmail: "animood.officiel@gmail.com", // droits d'auteur, signalement de contenu illicite
   privacyEmail: "animood.officiel@gmail.com", // données personnelles (RGPD)
   // Date de dernière révision des textes légaux — à mettre à jour À LA MAIN quand le contenu change
-  lastUpdated: { fr: "22 octobre 2026", en: "October 22, 2026" },
+  lastUpdated: { fr: "13 décembre 2026", en: "December 13, 2026" },
 };

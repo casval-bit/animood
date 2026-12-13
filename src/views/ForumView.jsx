@@ -27,8 +27,9 @@ import { Awards2026Entry } from "../components/Awards2026Entry.jsx";
 import { GuestSignInCard } from "../components/GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
 import { topFavorites } from "../utils/favoriteTally.js";
+import { POSTER_FALLBACK, thumbUrl } from "../utils/posterImage.js";
 
-const FALLBACK_IMG = "https://placehold.co/64x92/1a1a2e/818cf8?text=?";
+const FALLBACK_IMG = POSTER_FALLBACK;     // fausse affiche dessinée dans l'appli (plus de service extérieur)
 // Rows shown per section before the "Voir plus" toggle.
 const SECTION_PREVIEW = 8;
 const DISCUSSIONS_PREVIEW = 6;
@@ -37,8 +38,9 @@ const LEADERBOARD_SIZE = 10;
 const TAB_KEY = "animood_forum_tab";
 const TABS = ["discussions", "airing", "upcoming", "popular"];
 
+// vignettes de 40 à 104 px de large : le format moyen suffit (le grand pesait 3 à 4 fois plus pour rien)
 function posterUrl(anime) {
-  return anime.large_image || anime.image_url || anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url;
+  return thumbUrl(anime);
 }
 
 // Real countdown once AniList gives us a day-level date; falls back to the year

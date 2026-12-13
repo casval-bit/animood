@@ -6,8 +6,8 @@ import { jikan } from "../api/jikan.js";
 import { studioBlurb, getStudioCountries, fetchAnimeByStudio } from "../api/studios.js";
 import { Spinner } from "./Spinner.jsx";
 import { Modal } from "./Modal.jsx";
+import { posterImgProps, POSTER_SIZES } from "../utils/posterImage.js";
 
-const FALLBACK = "https://placehold.co/200x300/1a1a2e/818cf8?text=?";
 const STATUS_DOT_COLORS = {
   completed: "#3b82f6", watching: "#22c55e",
   dropped: "#ef4444", onhold: "#f59e0b", watchlist: "#9ca3af",
@@ -129,8 +129,8 @@ export function StudioModal({ studioId, studioName, onClose, onOpenDetail }) {
               return (
                 <button key={a.mal_id} onClick={() => onOpenDetail(a)} className="group text-left" style={{opacity: isWatched ? 0.6 : 1}}>
                   <div className="relative mb-1 aspect-2/3 overflow-hidden rounded-xl transition-transform duration-300 group-hover:-translate-y-1">
-                    <img loading="lazy" decoding="async" src={a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || FALLBACK} alt={a.title}
-                      onError={e=>{e.target.src=FALLBACK;}} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <img {...posterImgProps(a, { sizes: POSTER_SIZES.tile })} alt={a.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                     {dotColor && (
                       <div style={{position:"absolute",bottom:4,right:4,width:8,height:8,
                         borderRadius:"50%",background:dotColor,border:"1px solid rgba(0,0,0,0.5)"}}/>

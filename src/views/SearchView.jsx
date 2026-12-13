@@ -20,8 +20,9 @@ import { Chip, ChipGroup, SectionLabel } from "../components/ui.jsx";
 import { SEARCH_I18N } from "../constants/searchI18n.js";
 import { fetchHotAnime } from "../api/communityActivity.js";
 import { isDesktopApp } from "../utils/streamingLinks.js";
+import { POSTER_FALLBACK } from "../utils/posterImage.js";
 
-const FALLBACK = "https://placehold.co/64x92/1a1a2e/818cf8?text=?";
+const FALLBACK = POSTER_FALLBACK;     // fausse affiche dessinée dans l'appli (plus de service extérieur)
 
 function getTabs(t) {
   return [
@@ -366,8 +367,8 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
               <div className="mb-3 text-[11px] text-slate-500">{t.hotWeekSubtitle}</div>
               {loadingHot ? <Spinner label={t.loading} /> : (
                 <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
-                  {hotAnime.map(a => (
-                    <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" activity={t.hotBadge(a.activity)} />
+                  {hotAnime.map((a, i) => (
+                    <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" activity={t.hotBadge(a.activity)} priority={i < 6} />
                   ))}
                 </div>
               )}
@@ -376,8 +377,8 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
           <SectionLabel className="mb-3">{desktop ? (TOP_LABELS[typeFilter] || TOP_LABELS.all) : (POPULAR_LABELS[typeFilter] || POPULAR_LABELS.all)}</SectionLabel>
           {loadingPopular ? <Spinner label={t.loading} /> : (
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {popularAnime.map(a => (
-                <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" />
+              {popularAnime.map((a, i) => (
+                <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" priority={i < 4} />
               ))}
             </div>
           )}
@@ -446,8 +447,8 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
 
           {!loading && tab === "anime" && results.length > 0 && (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {results.map(a => (
-                <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" />
+              {results.map((a, i) => (
+                <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" priority={i < 4} />
               ))}
             </div>
           )}

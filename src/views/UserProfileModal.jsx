@@ -4,7 +4,7 @@ import { useLang } from "../context/useLang.js";
 import { STATUS_COLORS, STATUS_PRIORITY, getStatusLabel } from "../constants/statuses.js";
 import { MOOD_KEYS } from "../constants/moods.js";
 import { sb, follows, loadProfile } from "../api/supabase.js";
-import { jikan } from "../api/jikan.js";
+import { loadAnimeLite } from "../api/animeLite.js";
 import { FRAMES } from "../frames/frames.js";
 import { BADGES, BadgeDisplay } from "../badges/badges.jsx";
 import { FrameSVG } from "../frames/FrameSVG.jsx";
@@ -150,9 +150,10 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
     const pinnedList = (profile.customLists||profile.custom_lists||[]).find(l=>l.id===pinnedListId);
     const pinnedIds = pinnedList ? pinnedList.animeIds.slice(0,5) : [];
     const ids = [...new Set([...favIds, ...highlightIds, ...pinnedIds, ...journalIds])];
-    ids.forEach(async id => {
+    // une seule requête légère pour tous ces animés (api/animeLite.js), au lieu d'une fiche complète par animé
+    ids.forEach(id => {
       if(animeCache[id]) return;
-      try { const r = await jikan.getAnime(id); setAnimeCache(p=>({...p,[id]:r.data})); } catch { /* ignore */ }
+      loadAnimeLite(id).then(a => { if(a) setAnimeCache(p => p[id] ? p : ({...p,[id]:a})); });
     });
   }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 

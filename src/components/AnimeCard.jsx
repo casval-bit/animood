@@ -5,18 +5,16 @@ import { StarRatingDisplay, QuickActionIcons } from "./ui.jsx";
 import { useLang } from "../context/useLang.js";
 import { ANIME_CARD_I18N } from "../constants/animeCardI18n.js";
 import { quickProps } from "../utils/quickActions.js";
+import { posterImgProps, posterUrls, POSTER_SIZES } from "../utils/posterImage.js";
 
-const FALLBACK_IMG = "https://placehold.co/300x450/1a1a2e/818cf8?text=?";
-
-function posterUrl(anime) {
-  return anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || anime.image_url || anime.large_image;
-}
+// Affiche en bonne taille (moyen ou grand selon l'écran, voir utils/posterImage.js) ; fausse affiche dessinée en local si elle ne charge pas.
+const hasPoster = (anime) => { const { medium, large } = posterUrls(anime); return !!(medium || large); };
 
 // ─── Full card — poster + title + meta + genres (+ optional mood tags) ────────
-export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", quickAction = "watched", activity = null }) {
+// `priority` : carte visible dès l'ouverture de la page (première rangée) → son affiche se charge tout de suite, avant les autres.
+export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", quickAction = "watched", activity = null, priority = false }) {
   const { lang } = useLang();
   const t = ANIME_CARD_I18N[lang] || ANIME_CARD_I18N.fr;
-  const img = posterUrl(anime);
   const genres = (anime.genres || []).map(g => g.name || g).slice(0, 2);
   const tags = moodPts ? getMoodTags(moodPts) : [];
   const pct = moodPts ? ptsToPct(moodPts) : {};
@@ -32,11 +30,9 @@ export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", 
       style={GLASS_STYLE}
     >
       <div className="relative aspect-2/3 w-full overflow-hidden bg-black/20">
-        <img loading="lazy" decoding="async"
-          src={img || FALLBACK_IMG}
+        <img {...posterImgProps(anime, { sizes: POSTER_SIZES.card, priority })}
           alt={anime.title}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-          onError={e => { e.target.src = FALLBACK_IMG; }}
         />
         <QuickActionIcons anime={anime} variant={quickAction} />
         {anime.score && (
@@ -92,7 +88,7 @@ export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, lo
       </button>
     );
   }
-  const img = anime ? posterUrl(anime) : null;
+  const img = anime ? hasPoster(anime) : false;
   return (
     <button
       {...quickProps(quick ? anime?.mal_id : null)}
@@ -103,7 +99,7 @@ export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, lo
         <div className="flex h-full w-full items-center justify-center"><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-violet-400" /></div>
       )}
       {img && (
-        <img loading="lazy" decoding="async" draggable={false} src={img} alt={anime?.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" onError={e => { e.target.src = FALLBACK_IMG; }} />
+        <img {...posterImgProps(anime, { sizes: POSTER_SIZES.tile })} draggable={false} alt={anime?.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
       )}
       {statusDot && <div className="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full" style={{ background: statusDot, boxShadow: `0 0 4px ${statusDot}` }} />}
     </button>
