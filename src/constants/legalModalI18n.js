@@ -79,7 +79,7 @@ export const LEGAL_MODAL_I18N = {
       },
       {
         h: "Qui reçoit tes données",
-        p: "Prestataires qui font tourner AniMood : Supabase (base de données et connexion), Vercel (hébergement du site), Cloudinary (images envoyées), Google (connexion avec ton compte Google). Services appelés directement par ton navigateur, qui voient ton adresse IP : Jikan, AniList, AnimeThemes (données d'animés), YouTube (bandes-annonces, lecteur en mode renforcé de confidentialité), Google Fonts (police Inter), placehold.co (images de remplacement), GitHub (page de téléchargement et mises à jour de l'application de bureau). Aucun outil publicitaire ni de mesure d'audience n'est utilisé.",
+        p: "Prestataires qui font tourner AniMood : Supabase (base de données et connexion), Vercel (hébergement du site), Cloudinary (images envoyées), Google (connexion avec ton compte Google). Services appelés directement par ton navigateur, qui voient ton adresse IP : Jikan, AniList, AnimeThemes (données d'animés), YouTube (bandes-annonces, lecteur en mode renforcé de confidentialité), Google Fonts (police Inter), placehold.co (images de remplacement), GitHub (page de téléchargement et mises à jour de l'application de bureau). Aucun outil publicitaire n'est utilisé. Mesure d'audience : Vercel Web Analytics compte les visites sans cookie (page vue, pays, type d'appareil et de navigateur, site de provenance) ; les statistiques sont anonymes, ne sont pas reliées à ton compte, et les pseudos sont retirés des adresses avant l'envoi (intérêt légitime : savoir comment le site est utilisé).",
       },
       {
         h: "Transferts hors de l'Union européenne",
@@ -190,7 +190,7 @@ export const LEGAL_MODAL_I18N = {
       },
       {
         h: "Who receives your data",
-        p: "Providers that run AniMood: Supabase (database and sign-in), Vercel (website hosting), Cloudinary (uploaded images), Google (sign-in with your Google account). Services called directly by your browser, which can see your IP address: Jikan, AniList, AnimeThemes (anime data), YouTube (trailers, privacy-enhanced player), Google Fonts (Inter typeface), placehold.co (placeholder images), GitHub (download page and desktop app updates). No advertising or analytics tools are used.",
+        p: "Providers that run AniMood: Supabase (database and sign-in), Vercel (website hosting), Cloudinary (uploaded images), Google (sign-in with your Google account). Services called directly by your browser, which can see your IP address: Jikan, AniList, AnimeThemes (anime data), YouTube (trailers, privacy-enhanced player), Google Fonts (Inter typeface), placehold.co (placeholder images), GitHub (download page and desktop app updates). No advertising tools are used. Audience measurement: Vercel Web Analytics counts visits without cookies (page viewed, country, device and browser type, referring site); the statistics are anonymous, are not linked to your account, and usernames are removed from addresses before they are sent (legitimate interest: knowing how the site is used).",
       },
       {
         h: "Transfers outside the European Union",

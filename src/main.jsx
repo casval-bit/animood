@@ -10,6 +10,10 @@ import { applyPalette, applyThemeColor, readStoredPalette } from "./constants/pa
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { initErrorReporting } from "./utils/errorReporter.js";
 import { SUPABASE_URL, SUPABASE_ANON } from "./api/supabase.js";
+import { initAudience } from "./utils/audience.js";
+
+// Mesure d'audience (visiteurs, pays, appareil) : tableau de bord Vercel → Analytics. Seulement sur le site en ligne.
+initAudience();
 
 // Avant le rendu : Chrome peut proposer l'installation dès le chargement de la page
 captureInstallPrompt();
