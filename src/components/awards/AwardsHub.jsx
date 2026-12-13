@@ -1,8 +1,9 @@
-// ─── AniMood 2026 : la fenêtre (favori de la communauté + Top 3 / Tierlist / Grille) ─────────────────────────────────────────────────────
-// Habillage « fête » (GameModal festive) : cadre doré, grand « 2026 » en en-tête et trois gros onglets en pilules (l'onglet actif en doré),
+// ─── AniMood 2026 : la fenêtre (favori de la communauté + Top 3 / Classement / Tierlist / Grille) ──────────────────────────────────────────
+// Habillage « fête » (GameModal festive) : cadre doré, grand « 2026 » en en-tête et quatre gros onglets en pilules (l'onglet actif en doré),
 // pour qu'elle ne ressemble pas aux fenêtres classiques et que les sections se voient du premier coup d'œil.
-// Ouverte depuis le bloc de fin d'année (sous l'en-tête) et depuis les Jeux. Elle reste montée pour les 3 onglets une fois visités :
-// changer d'onglet ne perd aucune modification en cours (la tierlist enregistre avec un léger délai).
+// « Classement » = la liste « Anime 2026 AniMood » : le classement complet de la communauté, en lecture seule (RankingPanel).
+// Ouverte depuis le bloc de fin d'année (sous l'en-tête ; le lien du podium l'ouvre directement sur « Classement » : `initialTab`) et depuis les Jeux.
+// Elle reste montée pour les onglets une fois visités : changer d'onglet ne perd aucune modification en cours (la tierlist enregistre avec un léger délai).
 // Le sélecteur d'animé (AnimePicker2026) est un panneau par-dessus le contenu : `pickAnime()` l'ouvre et renvoie l'animé choisi (ou null).
 import { useState, useCallback, useRef } from "react";
 import { GameModal } from "../Modal.jsx";
@@ -14,6 +15,7 @@ import { awardsText } from "../../constants/awardsI18n.js";
 import { animeName } from "../../utils/awards2026.js";
 import { AnimePicker2026 } from "./AnimePicker2026.jsx";
 import { Top3Panel } from "./Top3Panel.jsx";
+import { RankingPanel } from "./RankingPanel.jsx";
 import { GridPanel } from "./GridPanel.jsx";
 import { useAwardsData } from "./useAwardsData.js";
 
@@ -46,7 +48,7 @@ function FavouriteStrip({ data, t }) {
   );
 }
 
-// ── En-tête festif : « AniMood 2026 » + les trois sections en gros onglets ─────────────────────────────────────────────────────────────────────
+// ── En-tête festif : « AniMood 2026 » + les sections en gros onglets ─────────────────────────────────────────────────────────────────────
 // Îlot sombre (data-keep-bright) : même rendu en thème clair et sombre. `inert` pendant le choix d'un animé (le panneau de choix recouvre le contenu).
 const HERO_BG = [
   "radial-gradient(260px 130px at 6% -12%, rgba(251,191,36,0.42), transparent 70%)",
@@ -58,6 +60,7 @@ const HERO_BG = [
   "linear-gradient(135deg, #1b1040 0%, #2c1464 48%, #170a38 100%)",
 ].join(", ");
 
+// Colonnes : au moins la largeur du libellé (« Classement » est le plus long), le reste partagé ; la police se réduit un peu sur les écrans étroits : 4 onglets tiennent dès 320 px.
 function HubTabs({ tabs, active, onChange, label }) {
   const refs = useRef({});
   const onKeyDown = (e, i) => {                          // flèches / Début / Fin : on passe d'un onglet à l'autre (motif ARIA des onglets)
@@ -70,7 +73,7 @@ function HubTabs({ tabs, active, onChange, label }) {
   };
   return (
     <div role="tablist" aria-label={label} data-testid="awards-tabs"
-      style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, gap: 8, padding: "0 14px 14px" }}>
+      style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${tabs.length}, minmax(max-content, 1fr))`, gap: 8, padding: "0 14px 14px" }}>
       {tabs.map((tab, i) => {
         const on = tab.id === active;
         return (
@@ -78,7 +81,7 @@ function HubTabs({ tabs, active, onChange, label }) {
             tabIndex={on ? 0 : -1} data-active={on ? "true" : undefined} data-testid={`awards-tab-${tab.id}`}
             onClick={() => onChange(tab.id)} onKeyDown={e => onKeyDown(e, i)}
             className="flex flex-col items-center justify-center gap-0.5 sm:flex-row sm:gap-2.5"
-            style={{ minHeight: 54, padding: "6px 6px", borderRadius: 16, cursor: "pointer", fontSize: 14, fontWeight: 900, lineHeight: 1.15, transition: "background 0.2s, box-shadow 0.2s, transform 0.2s",
+            style={{ minHeight: 54, padding: "6px 6px", borderRadius: 16, cursor: "pointer", fontSize: "clamp(12px, 3.5vw, 14px)", fontWeight: 900, lineHeight: 1.15, transition: "background 0.2s, box-shadow 0.2s, transform 0.2s",
               color: on ? "#1f1300" : "#ede9fe",
               border: on ? "1px solid rgba(255,247,214,0.9)" : "1px solid rgba(255,255,255,0.22)",
               background: on ? "linear-gradient(135deg,#fde68a 0%,#fbbf24 48%,#f59e0b 100%)" : "rgba(255,255,255,0.08)",
@@ -127,6 +130,7 @@ export function AwardsHub({ onClose, initialTab = "top3" }) {
 
   const tabs = [
     { id: "top3", label: t.tabTop3, emoji: "🏆" },
+    { id: "ranking", label: t.tabRanking, emoji: "📋" },
     { id: "tierlist", label: t.tabTierlist, emoji: "📊" },
     { id: "grid", label: t.tabGrid, emoji: "🧩" },
   ];
@@ -144,7 +148,8 @@ export function AwardsHub({ onClose, initialTab = "top3" }) {
           {/* `inert` : pendant le choix d'un animé, le contenu en dessous n'est plus atteignable (ni au clavier, ni par les lecteurs d'écran) */}
           <div inert={picker ? true : undefined} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
             <FavouriteStrip data={data} t={t} />
-            {pane("top3", <Top3Panel data={data} pickAnime={pickAnime} />)}
+            {pane("top3", <Top3Panel data={data} pickAnime={pickAnime} onOpenRanking={() => changeTab("ranking")} />)}
+            {pane("ranking", <RankingPanel data={data} onOpenTop3={() => changeTab("top3")} />)}
             {pane("tierlist", <TierlistStudio awards />, false)}
             {pane("grid", <GridPanel pickAnime={pickAnime} />)}
           </div>

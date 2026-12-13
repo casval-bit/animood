@@ -80,7 +80,8 @@ export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", 
 }
 
 // ─── Poster-only tile — favorites slots, "derniers complétés", journal grid ───
-export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, loading }) {
+// `quick` : false coupe la carte de survol / d'appui long sur cette affiche (le temps d'un glisser-déposer de liste, voir components/SortableGrid.jsx).
+export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, loading, quick = true }) {
   if(empty) {
     return (
       <button
@@ -94,7 +95,7 @@ export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, lo
   const img = anime ? posterUrl(anime) : null;
   return (
     <button
-      {...quickProps(anime?.mal_id)}
+      {...quickProps(quick ? anime?.mal_id : null)}
       onClick={() => anime && onClick?.(anime)}
       className="group relative aspect-2/3 overflow-hidden rounded-xl border border-white/8 bg-white/4 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-[0_10px_30px_rgba(0,0,0,.4)]"
     >
@@ -102,7 +103,7 @@ export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, lo
         <div className="flex h-full w-full items-center justify-center"><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-violet-400" /></div>
       )}
       {img && (
-        <img loading="lazy" decoding="async" src={img} alt={anime?.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" onError={e => { e.target.src = FALLBACK_IMG; }} />
+        <img loading="lazy" decoding="async" draggable={false} src={img} alt={anime?.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" onError={e => { e.target.src = FALLBACK_IMG; }} />
       )}
       {statusDot && <div className="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full" style={{ background: statusDot, boxShadow: `0 0 4px ${statusDot}` }} />}
     </button>

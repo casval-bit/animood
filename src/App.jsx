@@ -843,7 +843,7 @@ function Shell() {
     || (isDesktopApp() && !guest ? "profile" : "moodboard"));
   const [showSettings, setShowSettings] = useState(false);
   const [settingsCat, setSettingsCat] = useState(null); // catégorie à ouvrir directement (ex. "profile")
-  const [showAwards, setShowAwards] = useState(false);     // espace AniMood 2026 (bloc de fin d'année, Jeux)
+  const [showAwards, setShowAwards] = useState(false);     // espace AniMood 2026 (bloc de fin d'année, Jeux) : false | true | "ranking" (ouvert sur la liste complète)
   const [detailAnime, setDetailAnime]   = useState(null);
   const [openUser, setOpenUser]         = useState(null);
   const [pendingJoinGame, setPendingJoinGame] = useState(null);
@@ -971,7 +971,7 @@ function Shell() {
       <Header activeTab={activeTab} onChangeTab={changeTab} onOpenSettings={() => { setSettingsCat(null); setShowSettings(true); }}
         onOpenDownload={isInstalledApp() ? undefined : () => setActivePage("download")}
         onJoinGame={payload => { changeTab(desktop ? "games" : "forum"); setPendingJoinGame(payload); }} />
-      {yearEndOn && <YearEndBanner onOpen={() => setShowAwards(true)} maxWidth={yearEndWidth} gutter={yearEndGutter} />}
+      {yearEndOn && <YearEndBanner onOpen={() => setShowAwards(true)} onOpenRanking={() => setShowAwards("ranking")} maxWidth={yearEndWidth} gutter={yearEndGutter} />}
       <main>
         {/* Feed and Profile stay mounted for cross-sync */}
         <Suspense fallback={null}>
@@ -1005,7 +1005,7 @@ function Shell() {
 
         {showAwards && (
           <ErrorBoundary variant="modal" overlay onClose={() => setShowAwards(false)}>
-            <AwardsHub onClose={() => setShowAwards(false)} />
+            <AwardsHub onClose={() => setShowAwards(false)} initialTab={showAwards === "ranking" ? "ranking" : "top3"} />
           </ErrorBoundary>
         )}
 

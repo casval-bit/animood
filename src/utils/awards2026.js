@@ -188,6 +188,19 @@ export function buildPodium(ballots, details) {
   return { voters: ranking.voters, top };
 }
 
+/**
+ * Classement COMPLET de la communauté (onglet « Classement » de la fenêtre : la liste « Anime 2026 AniMood ») : tous les animés de 2026 placés dans au moins
+ * un top 3, du plus au moins plébiscité. C'est le même calcul que le podium et que le classement « Points » de l'onglet Top 3 (mêmes points, mêmes égalités
+ * départagées : n°1, votes, puis popularité), simplement sans limite : les trois premières lignes sont toujours le podium. Une liste calculée, jamais modifiable.
+ * `details` : Map identifiant → ligne du catalogue (les animés introuvables ou non éligibles ne sont pas listés).
+ * → { voters, minMentions, list: [{ id, points, firsts, seconds, thirds, mentions, ratio }] }
+ */
+export function buildFullRanking(ballots, details) {
+  const known = details instanceof Map ? details : new Map();
+  const ranking = buildRanking(ballots, { mode: "points", scope: "community", popularity: (id) => known.get(id)?.popularity, limit: Infinity });
+  return visibleRanking(ranking, known, Infinity);
+}
+
 /** Deux podiums affichent-ils la même chose (même état, mêmes animés aux mêmes places, mêmes points) ? Évite de redessiner (et d'animer) pour rien. */
 export function samePodium(a, b) {
   if(a === b) return true;

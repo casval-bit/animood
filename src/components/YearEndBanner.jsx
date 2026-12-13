@@ -1,6 +1,6 @@
 // ─── Bloc de fin d'année — juste sous l'en-tête (Forum du site, Forum et Jeux de l'appli de bureau) ──────────────────────────────
 // Souhaite de bonnes fêtes, présente l'espace AniMood 2026 (tierlist, grille, top 3) et montre le PODIUM de la communauté : les 3 animés en tête
-// au total des points, avec leurs affiches (components/awards/Podium.jsx). Le podium se met à jour tout seul (useCommunityPodium : toutes les
+// au total des points, avec leurs affiches (components/awards/Podium.jsx ; le lien sous le podium ouvre la liste complète : onglet « Classement »). Le podium se met à jour tout seul (useCommunityPodium : toutes les
 // 90 s, au retour sur la page, et tout de suite quand je vote). Sans table de votes ou en cas de panne au premier chargement, le bloc s'affiche sans podium.
 // Fermeture : la croix masque le bloc ; il ne revient pas quand on recharge la page (sessionStorage), mais il revient à la prochaine
 // connexion (la déconnexion efface la marque, voir AppProvider) et quand on rouvre le site ou l'appli (nouvelle session).
@@ -30,7 +30,7 @@ const CONFETTI = [
   "radial-gradient(circle at 5% 80%, rgba(var(--ac-a78bfa),0.5) 0 1.5px, transparent 2.5px)",
 ].join(", ");
 
-export function YearEndBanner({ onOpen, maxWidth = 1152, gutter = 24 }) {
+export function YearEndBanner({ onOpen, onOpenRanking, maxWidth = 1152, gutter = 24 }) {
   const { myUsername } = useApp();
   const { lang } = useLang();
   const t = awardsText(lang);
@@ -76,7 +76,7 @@ export function YearEndBanner({ onOpen, maxWidth = 1152, gutter = 24 }) {
           // Téléphone : titre, texte, podium, bouton (en colonne). Bureau : le texte et le bouton à gauche, centrés en hauteur, le podium à droite.
           <div className="relative grid gap-3 md:grid-cols-[minmax(0,1fr)_340px] md:grid-rows-[1fr_auto_auto_1fr] md:gap-x-7">
             <div className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 pr-10 md:col-start-1 md:row-start-2 md:items-start md:gap-y-1 md:pr-0">{icon}{title}{body}</div>
-            <div className="md:col-start-2 md:row-start-1 md:row-span-4"><Podium podium={podium} onOpen={onOpen} t={t} /></div>
+            <div className="md:col-start-2 md:row-start-1 md:row-span-4"><Podium podium={podium} onOpen={onOpen} onOpenRanking={onOpenRanking} t={t} /></div>
             <div className="md:col-start-1 md:row-start-3">{cta("w-full md:w-auto")}</div>
           </div>
         ) : (

@@ -74,6 +74,15 @@ export const PROFILE_I18N = {
     listEmptyTitle: "Liste vide",
     listEmptySubtitle: "Recherche des animés à ajouter ci-dessous",
 
+    // Réordonner une liste (listes perso et Favoris) : glisser-déposer, tactile, clavier
+    reorderHint: "Glisse les affiches pour changer l'ordre · clavier : Maj + flèches",
+    reorderHintTouch: "Glisse la barre ⠿ sous une affiche pour changer l'ordre",
+    reorderList: "Animés de la liste, dans l'ordre",
+    reorderHandle: (name) => `Déplacer ${name}`,
+    reorderPicked: (name, pos, total) => `${name} saisi, place ${pos} sur ${total}`,
+    reorderMoved: (name, pos, total) => `${name} : place ${pos} sur ${total}`,
+    reorderNoMove: "Déplacement annulé",
+
     // Posts tab
     loadingPosts: "Chargement des posts…",
     noPostsTitle: "Aucun post pour l'instant",
@@ -197,6 +206,15 @@ export const PROFILE_I18N = {
     // Custom list modal
     listEmptyTitle: "Empty list",
     listEmptySubtitle: "Search for anime to add below",
+
+    // Reordering a list (custom lists and Favorites): drag and drop, touch, keyboard
+    reorderHint: "Drag the posters to change the order · keyboard: Shift + arrows",
+    reorderHintTouch: "Drag the ⠿ bar under a poster to change the order",
+    reorderList: "Anime in this list, in order",
+    reorderHandle: (name) => `Move ${name}`,
+    reorderPicked: (name, pos, total) => `${name} picked up, position ${pos} of ${total}`,
+    reorderMoved: (name, pos, total) => `${name}: position ${pos} of ${total}`,
+    reorderNoMove: "Move cancelled",
 
     // Posts tab
     loadingPosts: "Loading posts…",

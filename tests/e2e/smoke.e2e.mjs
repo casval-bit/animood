@@ -354,3 +354,286 @@ scenario("forum : l'article sur téléphone, onglets qui défilent, une section 
     await page.locator("article").getByRole("button", { name: "Fermer" }).click();
     assert.ok(await until(async () => (await page.locator("article").count()) === 0, 5000), "la fenêtre se ferme");
   });
+
+// ─── 8. Listes : réordonner par glisser-déposer ───────────────────────────────────────────────────────────────────────────
+// Une liste perso (« Anime 2026 » par exemple) et la liste Favoris se trient à la main : à la souris on attrape une affiche n'importe où et on la dépose
+// ailleurs ; sur téléphone on la prend par la barre ⠿ sous l'affiche ; au clavier, Maj + flèches. L'ordre est enregistré dans le profil.
+const LIST_IDS = [10, 11, 12, 13, 14, 15];
+const moved = (ids, from, to) => { const a = [...ids]; a.splice(to, 0, a.splice(from, 1)[0]); return a; };
+const aliceOf = (db) => db.t.profiles.find((p) => p.username === "alice");
+const seedLists = (db) => {
+  Object.assign(aliceOf(db), {
+    custom_lists: [{ id: "l2", name: "Anime 2026", animeIds: LIST_IDS }, { id: "l1", name: "Cosy night", animeIds: [2] }],
+    highlights: [20, 21, 22, 23, 24],
+  });
+};
+const savedList = (db) => aliceOf(db).custom_lists.find((l) => l.id === "l2").animeIds.map(Number);
+const sortItems = (page) => page.locator("[data-sort-item]");
+const sortOrder = (page) => sortItems(page).evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-sort-id"))));
+const visibleText = (page, text) => page.getByText(text, { exact: true }).locator("visible=true").first();
+// Profil → onglet Listes → ouvre la liste de ce nom (« Favoris » pour la liste du cœur), attend que toutes les affiches soient chargées.
+const openProfileList = async (page, name) => {
+  await ready(page);
+  await tab(page, /Profil/).click();
+  await page.getByRole("button", { name: /Listes/ }).first().click();
+  await visibleText(page, name).click();
+  await seen(sortItems(page));
+  assert.ok(await until(async () => (await sortItems(page).locator("[data-quick-anime]").count()) === (await sortItems(page).count()), 15_000), "toutes les affiches de la liste sont chargées");
+};
+// Souris : attrape l'affiche n°`from` (n'importe où dessus), la conduit sur la case n°`to` ; `drop: false` garde le bouton enfoncé.
+const dragPoster = async (page, from, to, { drop = true } = {}) => {
+  const a = await sortItems(page).nth(from).boundingBox();
+  const b = await sortItems(page).nth(to).boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 16, a.y + a.height / 2 + 16, { steps: 4 });   // plus de 6 px : le glisser démarre
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  if (drop) await page.mouse.up();
+};
+
+scenario("listes : un glisser-déposer à la souris réordonne la liste, l'ordre est enregistré", { seed: seedLists }, async ({ page, db }) => {
+  await openProfileList(page, "Anime 2026");
+  assert.deepEqual(await sortOrder(page), LIST_IDS, "l'ordre affiché est celui de la liste");
+  assert.equal(await page.locator('[data-testid="rank-badge"]').count(), LIST_IDS.length, "un numéro de place sur chaque affiche");
+  await seen(page.getByText(/Glisse les affiches pour changer l'ordre/));
+
+  // 1. la 5e affiche déposée à la 1re place ; pendant le glissement : affiche soulevée, case en pointillés, pas de carte de survol
+  await dragPoster(page, 4, 0, { drop: false });
+  await seen(page.locator('[data-lifted="1"]'), 5000);
+  assert.equal(await page.locator("[data-sort-slot]").count(), 1, "une case en pointillés marque la place visée");
+  assert.equal(await page.locator("[data-quick-card]").count(), 0, "pas de carte de survol pendant le glissement");
+  await page.mouse.up();
+  const first = moved(LIST_IDS, 4, 0);
+  assert.ok(await until(() => savedList(db).join() === first.join()), `l'ordre est enregistré dans le profil (obtenu ${savedList(db)})`);
+  assert.deepEqual(await sortOrder(page), first, "la grille affiche le nouvel ordre");
+  assert.ok(await until(async () => (await page.locator('[data-lifted="1"]').count()) === 0, 3000), "l'affiche est reposée");
+  assert.equal(await sortItems(page).count(), LIST_IDS.length, "la fenêtre reste ouverte après le dépôt");
+  assert.deepEqual(aliceOf(db).highlights, [20, 21, 22, 23, 24], "la liste Favoris n'est pas touchée");
+  assert.deepEqual(aliceOf(db).favorites, [3, 7, null, null, null], "le top 5 du profil non plus");
+
+  // 2. Échap pendant le glissement : rien ne bouge, la fenêtre reste ouverte
+  await dragPoster(page, 1, 4, { drop: false });
+  await seen(page.locator('[data-lifted="1"]'), 5000);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await until(async () => (await page.locator('[data-lifted="1"]').count()) === 0, 3000);
+  assert.deepEqual(savedList(db), first, "Échap annule : l'ordre enregistré ne change pas");
+  assert.deepEqual(await sortOrder(page), first, "…ni l'ordre affiché");
+  assert.equal(await sortItems(page).count(), LIST_IDS.length, "Échap ne ferme pas la fenêtre pendant un glissement");
+
+  // 3. lâcher au-dessus du fond de la fenêtre ne la ferme pas (le clic de fin de glissement est avalé) ; l'affiche va à la case la plus proche, ici la 1re
+  const grabbed = first[2];
+  await dragPoster(page, 2, 3, { drop: false });
+  await seen(page.locator('[data-lifted="1"]'), 5000);
+  await page.mouse.move(8, 8, { steps: 10 });
+  await page.mouse.up();
+  assert.ok(await until(() => savedList(db)[0] === grabbed), "déposée hors de la fenêtre : elle prend la case la plus proche");
+  assert.equal(await sortItems(page).count(), LIST_IDS.length, "relâcher sur le fond ne ferme pas la fenêtre");
+  const afterOutside = savedList(db);
+  assert.deepEqual([...afterOutside].sort((x, y) => x - y), LIST_IDS, "aucun animé perdu ni dupliqué");
+
+  // 4. clavier : Maj + flèche droite décale d'une place (le focus suit l'affiche), Maj + Début l'envoie en tête
+  await sortItems(page).nth(3).locator("button").first().focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  const step = moved(afterOutside, 3, 4);
+  assert.ok(await until(() => savedList(db).join() === step.join()), `Maj + → décale d'une place (obtenu ${savedList(db)})`);
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest("[data-sort-item]")), "le focus reste sur l'affiche déplacée");
+  await page.keyboard.press("Shift+Home");
+  const head = moved(step, 4, 0);
+  assert.ok(await until(() => savedList(db).join() === head.join()), `Maj + Début l'envoie en tête (obtenu ${savedList(db)})`);
+  assert.match(await page.locator("[data-sort-status]").first().textContent(), /place 1 sur 6/, "le déplacement est annoncé aux lecteurs d'écran");
+
+  // 5. un simple clic (sans glisser) n'ordonne rien : il ouvre la fiche de l'animé
+  await sortItems(page).nth(1).locator("button").first().click();
+  assert.ok(await until(async () => (await sortItems(page).count()) === 0, 8000), "un clic ouvre la fiche (la liste se ferme)");
+  assert.deepEqual(savedList(db), head, "un simple clic ne change pas l'ordre");
+  assert.equal(await crashes(page), 0);
+});
+
+scenario("listes : la liste Favoris se réordonne aussi, sans toucher aux autres listes", { seed: seedLists }, async ({ page, db }) => {
+  await openProfileList(page, "Favoris");
+  assert.deepEqual(await sortOrder(page), [20, 21, 22, 23, 24], "l'ordre des favoris");
+  await dragPoster(page, 3, 0);
+  const next = moved([20, 21, 22, 23, 24], 3, 0);
+  assert.ok(await until(() => aliceOf(db).highlights.join() === next.join()), `l'ordre des favoris est enregistré (obtenu ${aliceOf(db).highlights})`);
+  assert.deepEqual(await sortOrder(page), next);
+  assert.deepEqual(savedList(db), LIST_IDS, "la liste « Anime 2026 » n'est pas touchée");
+  assert.deepEqual(aliceOf(db).favorites, [3, 7, null, null, null], "le top 5 non plus");
+  assert.equal(await sortItems(page).count(), 5, "la fenêtre reste ouverte");
+});
+
+scenario("listes : sur téléphone, on glisse une affiche par sa barre ⠿ ; un appui sur l'affiche ouvre la fiche",
+  { seed: seedLists, viewport: { width: 390, height: 844 }, touch: true },
+  async ({ page, ctx, db }) => {
+    await openProfileList(page, "Anime 2026");
+    assert.equal(await page.locator("[data-sort-handle]:visible").count(), LIST_IDS.length, "une barre de saisie sous chaque affiche");
+    await seen(page.getByText(/Glisse la barre/));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, "pas de défilement horizontal de la page");
+
+    // Doigt posé / déplacé / levé par le protocole du navigateur (Playwright n'a pas de glisser tactile prêt à l'emploi)
+    const cdp = await ctx.newCDPSession(page);
+    const finger = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1, radiusX: 6, radiusY: 6, force: 1 }] });
+    const scroller = sortItems(page).first().locator('xpath=ancestor::div[contains(@class,"overflow-y-auto")][1]');
+    const scrollBefore = await scroller.evaluate((el) => el.scrollTop);
+    const h = await sortItems(page).nth(4).locator("[data-sort-handle]").boundingBox();
+    const to = await sortItems(page).nth(0).boundingBox();
+    const sx = h.x + h.width / 2, sy = h.y + h.height / 2, tx = to.x + to.width / 2, ty = to.y + to.height / 2;
+    await finger("touchStart", sx, sy);
+    for (let k = 1; k <= 12; k++) { await finger("touchMove", sx + ((tx - sx) * k) / 12, sy + ((ty - sy) * k) / 12); await page.waitForTimeout(30); }
+    await seen(page.locator('[data-lifted="1"]'), 5000);
+    assert.equal(await page.locator("[data-quick-card]").count(), 0, "pas de carte de survol pendant le glissement");
+    await finger("touchEnd");
+    const first = moved(LIST_IDS, 4, 0);
+    assert.ok(await until(() => savedList(db).join() === first.join()), `glisser la barre réordonne et enregistre (obtenu ${savedList(db)})`);
+    assert.deepEqual(await sortOrder(page), first, "la grille affiche le nouvel ordre");
+    assert.equal(await scroller.evaluate((el) => el.scrollTop), scrollBefore, "la fenêtre n'a pas défilé pendant le glissement");
+    assert.equal(await sortItems(page).count(), LIST_IDS.length, "la fenêtre reste ouverte");
+
+    // un appui sur l'affiche elle-même (hors barre) n'ordonne rien : il ouvre la fiche
+    await sortItems(page).nth(2).locator("button").first().tap();
+    assert.ok(await until(async () => (await sortItems(page).count()) === 0, 8000), "un appui ouvre la fiche (la liste se ferme)");
+    assert.deepEqual(savedList(db), first, "un simple appui ne change pas l'ordre");
+  });
+
+// ─── 9. Classement : la liste « Anime 2026 AniMood » (classement complet de la communauté), en lecture seule ───────────────────────
+// Sept animés de 2026 reçoivent des votes (3 / 2 / 1 points). Ordre attendu : 9003 (11 pts), puis 9005 et 9001 (8 pts chacun, mêmes n°1 et mêmes votes :
+// l'animé le plus populaire passe devant), 9002 (7), 9004 (4), 9007 (3), 9006 (1). Les trois premiers sont le podium du bloc de fin d'année.
+const RANKED = [9003, 9005, 9001, 9002, 9004, 9007, 9006];
+const seedAwards = (db) => {
+  const tpl = db.t.anime_cache[0];
+  const popularity = { 9001: 30, 9002: 40, 9003: 10, 9004: 50, 9005: 20, 9006: 60, 9007: 70 };
+  for (const [id, pop] of Object.entries(popularity)) {
+    db.t.anime_cache.push({ ...tpl, mal_id: Number(id), title: `Nouveauté ${id}`, title_en: `Nouveauté ${id}`, type: "TV", year: 2026, status: "Finished Airing", episodes: 12,
+      score: 8, popularity: pop, aired_from: "2026-04-05T00:00:00+00:00", country: "JP" });
+  }
+  const stamp = new Date().toISOString();
+  const vote = (username, a, b, c) => db.table("awards_2026").push({ username, pick1: a, pick2: b, pick3: c, created_at: stamp, updated_at: stamp });
+  vote("membre1", 9003, 9001, 9005);
+  vote("membre2", 9003, 9005, 9001);
+  vote("membre3", 9001, 9003, 9002);
+  vote("membre4", 9005, 9001, 9004);
+  vote("membre5", 9002, 9004, 9006);
+  vote("membre6", 9007, 9002, 9004);
+  vote("alice", 9003, 9005, 9002);               // mon vote : « Mon n°1 / 2 / 3 » sur ces trois lignes
+};
+// Le bloc de fin d'année disparaît après le 15 janvier 2027 : passé le 10 janvier, le test fige la date de la page au 13 décembre 2026 (sinon il dépendrait du jour où il tourne)
+const BANNER_DAY = Date.now() < Date.UTC(2027, 0, 10) ? undefined : Date.UTC(2026, 11, 13, 12);
+const rankingIds = (page) => page.locator('[data-testid="ranking-row"]').evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-id"))));
+const activeAwardsTab = (page) => page.locator('[data-testid="awards-tabs"] [role="tab"][data-active="true"]').getAttribute("data-testid");
+
+scenario("classement : le lien du podium ouvre la liste complète « Anime 2026 AniMood », même ordre que le podium",
+  { seed: seedAwards, now: BANNER_DAY }, async ({ page }) => {
+    await ready(page);
+    await tab(page, /Forum/).click();
+    const banner = page.locator('[data-testid="yearend-banner"]');
+    await seen(banner, 30_000);
+    await seen(banner.locator('[data-testid="yearend-podium-3"][data-id]'), 20_000);
+    const podium = await banner.locator('[data-testid^="yearend-podium-"][data-id]').evaluateAll((els) =>
+      els.map((e) => [e.getAttribute("data-testid"), Number(e.getAttribute("data-id"))]).sort());
+    assert.deepEqual(podium, [["yearend-podium-1", 9003], ["yearend-podium-2", 9005], ["yearend-podium-3", 9001]], "le podium du bloc : les 3 premiers");
+
+    const link = banner.locator('[data-testid="yearend-ranking"]');
+    await seen(link);
+    assert.match((await link.textContent()).trim(), /Voir tout le classement/, "lien sous le podium");
+    await link.click();
+    await seen(page.locator('[data-testid="ranking-row"]'), 20_000);
+    assert.equal(await activeAwardsTab(page), "awards-tab-ranking", "la fenêtre s'ouvre directement sur l'onglet Classement");
+    assert.equal(await page.locator('[data-testid="awards-tabs"] [role="tab"]').count(), 4, "quatre onglets : Top 3, Classement, Tierlist, Grille");
+    assert.deepEqual(await rankingIds(page), RANKED, "tous les animés votés, du plus au moins plébiscité");
+    assert.deepEqual((await rankingIds(page)).slice(0, 3), [9003, 9005, 9001], "les trois premières lignes sont le podium");
+    assert.deepEqual(await page.locator('[data-testid="ranking-row"]').evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-rank")))), [1, 2, 3, 4, 5, 6, 7], "rangs 1 à 7");
+    const first = page.locator('[data-testid="ranking-row"]').first();
+    assert.match(await first.textContent(), /Nouveauté 9003/, "le titre de l'animé");
+    assert.match(await first.textContent(), /11 pts/, "ses points");
+    assert.match((await page.locator('[data-testid="ranking-count"]').textContent()).trim(), /^7 animés classés · 7 votants$/, "le compteur");
+    assert.match((await page.locator('[data-testid="ranking-readonly"]').textContent()).trim(), /Lecture seule/, "la pastille « Lecture seule »");
+    assert.deepEqual(
+      await page.locator('[data-testid="ranking-mine"]').evaluateAll((els) => els.map((e) => [Number(e.closest("[data-id]").getAttribute("data-id")), e.textContent.trim()])),
+      [[9003, "Mon n°1"], [9005, "Mon n°2"], [9002, "Mon n°3"]], "mon top 3 est repéré dans la liste");
+  });
+
+scenario("classement : liste en lecture seule (rien à saisir, rien à glisser), le vote seul la fait bouger",
+  { seed: seedAwards }, async ({ page, db }) => {
+    await ready(page);
+    await tab(page, /Forum/).click();
+    await page.locator('[data-testid="awards-entry"]').first().click();         // l'entrée « AniMood 2026 » du Forum : reste là toute l'année
+    await seen(page.locator('[data-testid="awards-hub"]'), 20_000);
+    assert.equal(await activeAwardsTab(page), "awards-tab-top3", "ouverte normalement, la fenêtre démarre sur le Top 3");
+    await page.locator('[data-testid="awards-tab-ranking"]').click();
+    await seen(page.locator('[data-testid="ranking-row"]'), 20_000);
+    assert.deepEqual(await rankingIds(page), RANKED);
+
+    // aucun contrôle dans la liste : pas de champ, pas de poignée, pas de bouton, pas de lien, rien de glissable
+    const controls = await page.locator('[data-testid="ranking-list"]').evaluate((el) =>
+      el.querySelectorAll('input,textarea,select,button,a,[contenteditable],[draggable="true"],[data-sort-handle],[data-sort-item],[tabindex]').length);
+    assert.equal(controls, 0, "aucun élément interactif dans la liste");
+
+    // tenter de glisser une ligne (souris) ne change rien, ni à l'écran ni dans la base
+    const votesBefore = JSON.stringify(db.t.awards_2026);
+    const profilesBefore = JSON.stringify(db.t.profiles);
+    const from = await page.locator('[data-testid="ranking-row"]').nth(4).boundingBox();
+    const to = await page.locator('[data-testid="ranking-row"]').nth(0).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 12 });
+    await page.mouse.up();
+    await page.keyboard.press("Shift+ArrowUp");
+    await page.waitForTimeout(500);
+    assert.deepEqual(await rankingIds(page), RANKED, "l'ordre à l'écran n'a pas bougé");
+    assert.equal(JSON.stringify(db.t.awards_2026), votesBefore, "les votes n'ont pas changé");
+    assert.equal(JSON.stringify(db.t.profiles), profilesBefore, "les profils non plus");
+    assert.equal(await page.locator('[data-testid="ranking-row"][data-lifted]').count(), 0);
+
+    // la liste est calculée : un nouveau vote (ici celui d'un autre membre) la fait bouger, au rechargement de la fenêtre
+    const stamp = new Date().toISOString();
+    for (const name of ["membre7", "membre8"]) db.table("awards_2026").push({ username: name, pick1: 9006, pick2: 9007, pick3: 9004, created_at: stamp, updated_at: stamp });
+    await page.getByRole("button", { name: "Close", exact: true }).click();      // la croix referme la fenêtre
+    assert.ok(await until(async () => (await page.locator('[data-testid="awards-hub"]').count()) === 0, 5000), "la fenêtre se ferme");
+    await page.locator('[data-testid="awards-entry"]').first().click();
+    await page.locator('[data-testid="awards-tab-ranking"]').click();
+    await seen(page.locator('[data-testid="ranking-row"]'), 20_000);
+    assert.ok(await until(async () => (await rankingIds(page)).join() !== RANKED.join(), 10_000), "de nouveaux votes font évoluer le classement");
+    assert.match((await page.locator('[data-testid="ranking-count"]').textContent()).trim(), /^7 animés classés · 9 votants$/, "le compteur suit");
+  });
+
+scenario("classement : liens entre l'onglet Top 3 et le classement complet, dans les deux sens",
+  { seed: seedAwards }, async ({ page }) => {
+    await ready(page);
+    await tab(page, /Forum/).click();
+    await page.locator('[data-testid="awards-entry"]').first().click();
+    await seen(page.locator('[data-testid="awards-hub"]'), 20_000);
+    const link = page.locator('[data-testid="open-ranking"]');
+    await seen(link, 20_000);
+    await link.click();
+    await seen(page.locator('[data-testid="ranking-row"]'), 20_000);
+    assert.equal(await activeAwardsTab(page), "awards-tab-ranking", "« Classement complet » depuis le Top 3");
+    await page.locator('[data-testid="ranking-to-top3"]').click();
+    assert.ok(await until(async () => (await activeAwardsTab(page)) === "awards-tab-top3", 5000), "« Mon top 3 » ramène à l'onglet du vote");
+  });
+
+scenario("classement : sans aucun vote, un message clair à la place de la liste", {}, async ({ page }) => {
+  await ready(page);
+  await tab(page, /Forum/).click();
+  await page.locator('[data-testid="awards-entry"]').first().click();
+  await seen(page.locator('[data-testid="awards-hub"]'), 20_000);
+  await page.locator('[data-testid="awards-tab-ranking"]').click();
+  await seen(page.locator('[data-testid="ranking-empty"]'), 20_000);
+  assert.equal(await page.locator('[data-testid="ranking-row"]').count(), 0, "aucune ligne");
+  assert.match((await page.locator('[data-testid="ranking-readonly"]').textContent()).trim(), /Lecture seule/, "la liste reste présentée comme non modifiable");
+});
+
+scenario("classement : sur téléphone, les quatre onglets tiennent dans l'écran et les lignes aussi",
+  { seed: seedAwards, viewport: { width: 360, height: 740 }, touch: true }, async ({ page }) => {
+    await ready(page);
+    await tab(page, /Forum/).click();
+    await page.locator('[data-testid="awards-entry"]').first().click();
+    await seen(page.locator('[data-testid="awards-hub"]'), 20_000);
+    const tabs = page.locator('[data-testid="awards-tabs"]');
+    assert.equal(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth), 0, "les quatre onglets tiennent sans défilement horizontal");
+    await page.locator('[data-testid="awards-tab-ranking"]').tap();
+    await seen(page.locator('[data-testid="ranking-row"]'), 20_000);
+    assert.deepEqual(await rankingIds(page), RANKED);
+    assert.equal(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth), 0, "onglets toujours sans défilement horizontal");
+    const rowBox = await page.locator('[data-testid="ranking-row"]').first().boundingBox();
+    assert.ok(rowBox.x >= 0 && rowBox.x + rowBox.width <= 360, `la ligne tient dans l'écran (x ${Math.round(rowBox.x)}, largeur ${Math.round(rowBox.width)})`);
+  });

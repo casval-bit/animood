@@ -16,6 +16,7 @@ import { Spinner } from "../components/Spinner.jsx";
 import { ScoreChart } from "../components/ScoreChart.jsx";
 import { MoodOctagon } from "../components/MoodOctagon.jsx";
 import { AnimePoster } from "../components/AnimeCard.jsx";
+import { SortableGrid } from "../components/SortableGrid.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { Modal } from "../components/Modal.jsx";
 import { FavoriteSearchModal } from "../components/FavoriteSearchModal.jsx";
@@ -32,6 +33,24 @@ import { withAlpha } from "../utils/withAlpha.js";
 import { recentlyWatched } from "../utils/recentlyWatched.js";
 import { ShareButton } from "../components/ShareButton.jsx";
 import { linkPath } from "../utils/shareLinks.js";
+
+// ─── Listes réordonnables (listes perso et Favoris : glisser-déposer, components/SortableGrid.jsx) ──────────────────
+// Petite aide au-dessus de la grille (2 animés au moins) : le geste dépend de l'appareil (souris : tirer l'affiche ; doigt : la poignée ⠿)
+function ReorderHint({ t, count }) {
+  if(count < 2) return null;
+  return (
+    <p data-testid="reorder-hint" className="mb-3 text-[11px] text-slate-500">
+      <span className="[@media(any-pointer:coarse)]:hidden">{t.reorderHint}</span>
+      <span className="hidden [@media(any-pointer:coarse)]:inline">{t.reorderHintTouch}</span>
+    </p>
+  );
+}
+// Rang d'un animé dans sa liste : pastille en haut à gauche de l'affiche (le but d'une liste qu'on trie, c'est de voir la place de chacun)
+function RankBadge({ n }) {
+  return (
+    <span aria-hidden="true" data-testid="rank-badge" className="pointer-events-none absolute left-1 top-1 z-10 min-w-[18px] rounded-md bg-black/65 px-1 text-center text-[10px] font-black leading-[18px] text-white">{n}</span>
+  );
+}
 
 // ─── PERSONAL MOOD RADAR ──────────────────────────────────────────────────────
 function PersonalMoodRadar({ ratings, watched, bare = false }) {
@@ -709,7 +728,15 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
     if(tab !== "lists") return;
     const watchlistIds = Object.entries(me.statuses||{}).filter(([,s])=>s==="watchlist").map(([id])=>parseInt(id));
     watchlistIds.forEach(id => fetchAnime(id));
+    // Les 5 premières affiches de chaque liste perso (l'éventail de sa tuile) : sans ça, seule la liste épinglée avait ses affiches
+    (me.customLists||[]).forEach(l => l.animeIds.slice(0,5).forEach(id => fetchAnime(id)));
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Liste perso ouverte : TOUTES ses affiches se chargent (avant, seules celles déjà en cache s'affichaient, les autres restaient en
+  // squelette : impossible de trier une longue liste). L'ordre des animés, lui, vient de la liste (customLists[].animeIds), pas de ce cache.
+  const openedIds = (openList && openList !== "watchlist" && openList !== "highlights" ? (me.customLists||[]).find(l => l.id === openList)?.animeIds : null) || [];
+  const openedKey = [...openedIds].sort((a, b) => a - b).join(","); // trié : réordonner la liste ne relance pas les chargements
+  useEffect(() => { openedIds.forEach(id => fetchAnime(id)); }, [openedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync likes/deletes from FeedView
   useEffect(() => {
@@ -1024,6 +1051,13 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
     );
     saveMe({ ...me, customLists: lists });
   };
+
+  // Ordre des listes : le glisser-déposer (components/SortableGrid.jsx) rend la liste ENTIÈRE dans son nouvel ordre ; on l'enregistre telle quelle
+  // (animeIds pour une liste perso, highlights pour les Favoris) — les fiches, la carte de survol et le profil vu par les autres suivent le même ordre.
+  const reorderList = (listId, animeIds) => saveMe({ ...me, customLists: customLists.map(l => l.id === listId ? { ...l, animeIds } : l) });
+  const reorderHighlights = (ids) => saveMe({ ...me, highlights: ids });
+  const nameOfAnime = (id) => { const a = animeCache[id]; return a?.title_english || a?.title || `MAL #${id}`; };
+  const reorderLabels = { list: t.reorderList, handle: t.reorderHandle, picked: t.reorderPicked, moved: t.reorderMoved, cancelled: t.reorderNoMove };
 
   const searchForList = async (q) => {
     if(!q.trim()) { setListSearchResults([]); return; }
@@ -1527,14 +1561,18 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                     <button onClick={close} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/8 text-sm text-slate-400">✕</button>
                   </div>
                   {(me.highlights||[]).length>0?(
-                    <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-                      {(me.highlights||[]).map(id=>(
-                        <div key={id} className="relative group">
-                          <AnimePoster anime={animeCache[id]} onClick={a=>{close();onOpenDetail(a);}} loading/>
-                          <button onClick={()=>saveMe({...me,highlights:(me.highlights||[]).filter(hid=>hid!==id)})} className="absolute -right-1 -top-1 hidden h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-red-500 text-[10px] font-black text-white group-hover:flex [@media(hover:none)]:flex">✕</button>
-                        </div>
-                      ))}
-                    </div>
+                    <>
+                      <ReorderHint t={t} count={(me.highlights||[]).length}/>
+                      <SortableGrid ids={me.highlights||[]} onReorder={reorderHighlights} nameOf={nameOfAnime} labels={reorderLabels}
+                        className="grid grid-cols-4 gap-2.5 sm:grid-cols-6"
+                        renderItem={(id,i,{sorting})=>(
+                          <>
+                            <AnimePoster anime={animeCache[id]} onClick={a=>{close();onOpenDetail(a);}} quick={!sorting} loading/>
+                            <RankBadge n={i+1}/>
+                            <button data-no-drag="" onClick={()=>saveMe({...me,highlights:(me.highlights||[]).filter(hid=>hid!==id)})} className="absolute -right-1 -top-1 z-10 hidden h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-red-500 text-[10px] font-black text-white group-hover:flex [@media(hover:none)]:flex">✕</button>
+                          </>
+                        )}/>
+                    </>
                   ):<EmptyState emoji="❤️" title={t.highlightsEmptyTitle} subtitle={t.highlightsEmptySubtitle}/>}
                 </div>
               )}
@@ -1568,13 +1606,13 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
             <Modal onClose={()=>{setOpenList(null);setEditingList(null);setListSearchQuery("");setListSearchResults([]);}} maxWidth="max-w-3xl">
               {close=>(
                 <div className="p-5">
-                  {/* Header */}
-                  <div className="mb-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="text-sm font-black text-slate-100">{openListData.name}</div>
-                      <div className="text-[11px] text-slate-500">{t.animeCount(openListData.animeIds.length)}</div>
+                  {/* Header : sur téléphone le titre et la croix restent sur la première ligne, les 3 boutons passent dessous (avant, la croix sortait de la fenêtre) */}
+                  <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <div className="order-1 flex min-w-0 flex-1 items-center gap-2">
+                      <div className="truncate text-sm font-black text-slate-100">{openListData.name}</div>
+                      <div className="shrink-0 text-[11px] text-slate-500">{t.animeCount(openListData.animeIds.length)}</div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="order-3 flex basis-full items-center gap-2 sm:order-2 sm:basis-auto">
                       {/* Pin toggle */}
                       <button onClick={()=>pinList(openListData.id)}
                         className={pinnedListId===openListData.id ? "rounded-lg border border-violet-400/40 bg-violet-400/10 px-2.5 py-1.5 text-[10px] font-bold text-violet-400 transition" : "rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-bold text-slate-500 transition hover:border-white/20"}>
@@ -1590,23 +1628,27 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                         className="rounded-lg border border-red-500/20 px-2.5 py-1.5 text-[10px] font-bold text-red-500 hover:bg-red-500/10 transition">
                         {t.deleteBtn}
                       </button>
-                      <button onClick={close} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/8 text-sm text-slate-400">✕</button>
                     </div>
+                    <button onClick={close} className="order-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/8 text-sm text-slate-400 sm:order-3">✕</button>
                   </div>
 
                   {/* Grid of anime */}
                   {openListData.animeIds.length>0 ? (
-                    <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 mb-4">
-                      {openListData.animeIds.map(id=>(
-                        <div key={id} className="relative group">
-                          <AnimePoster anime={animeCache[id]} onClick={a=>{if(editingList!==openListData.id){close();onOpenDetail(a);}}} loading/>
-                          {editingList===openListData.id && (
-                            <button onClick={()=>removeAnimeFromList(openListData.id,id)}
-                              className="absolute -right-1 -top-1 hidden h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-red-500 text-[10px] font-black text-white group-hover:flex [@media(hover:none)]:flex">✕</button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                    <>
+                      <ReorderHint t={t} count={openListData.animeIds.length}/>
+                      <SortableGrid ids={openListData.animeIds} onReorder={ids=>reorderList(openListData.id,ids)} nameOf={nameOfAnime} labels={reorderLabels}
+                        className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 mb-4"
+                        renderItem={(id,i,{sorting})=>(
+                          <>
+                            <AnimePoster anime={animeCache[id]} onClick={a=>{if(editingList!==openListData.id){close();onOpenDetail(a);}}} quick={!sorting} loading/>
+                            <RankBadge n={i+1}/>
+                            {editingList===openListData.id && (
+                              <button data-no-drag="" onClick={()=>removeAnimeFromList(openListData.id,id)}
+                                className="absolute -right-1 -top-1 z-10 hidden h-5 w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-red-500 text-[10px] font-black text-white group-hover:flex [@media(hover:none)]:flex">✕</button>
+                            )}
+                          </>
+                        )}/>
+                    </>
                   ) : (
                     <EmptyState emoji="📋" title={t.listEmptyTitle} subtitle={t.listEmptySubtitle} className="mb-4"/>
                   )}

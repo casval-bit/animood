@@ -58,13 +58,15 @@ export async function serve(outDir) {
  * Ouvre l'appli dans un nouveau contexte de navigateur.
  *   user  : pseudo du membre connecté (session Supabase injectée) ; `guest: true` : visiteur sans compte (mode invité)
  *   path  : adresse à ouvrir (ex. "/anime/7")        desktop : simule l'appli de bureau       touch : téléphone (pas de survol)
+ *   now   : fige la date de la page (Date, millisecondes ou texte) : pour un écran qui dépend du jour (le bloc de fin d'année s'arrête le 15 janvier 2027) ; les minuteries continuent de tourner
  * Renvoie { page, ctx, errors } ; `errors` collecte les erreurs de la page (pageerror et console.error hors réseau).
  */
-export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false } = {}) {
+export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now } = {}) {
   const ctx = await browser.newContext({
     viewport, locale: lang === "fr" ? "fr-FR" : "en-US", serviceWorkers: "block",
     ...(touch ? { hasTouch: true, isMobile: true } : {}),
   });
+  if (now !== undefined) await ctx.clock.setFixedTime(now);
   const email = `${user}@animood.me`;
   const session = guest ? null : {
     access_token: makeJwt(email), refresh_token: "r-" + user, token_type: "bearer", expires_in: 864000, expires_at: Math.floor(Date.now() / 1000) + 864000,

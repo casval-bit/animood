@@ -4,9 +4,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { follows } from "../../api/supabase.js";
 import { fetchBallots, fetchMyBallot, fetchAnimeByIds } from "../../api/awards2026.js";
-import { buildAllRankings, rankingIds, visibleRanking, SCOPES, RANK_MODES } from "../../utils/awards2026.js";
+import { buildAllRankings, buildRanking, buildFullRanking, rankingIds, visibleRanking, SCOPES, RANK_MODES } from "../../utils/awards2026.js";
 
-const EMPTY = { loading: true, error: false, missing: false, truncated: false, rankings: null, friends: [], details: new Map(), myPicks: null, voters: 0 };
+// fullRanking : le classement complet de la communauté (onglet « Classement », lecture seule) ; rankings : les classements de l'onglet Top 3 (10 premiers)
+const EMPTY = { loading: true, error: false, missing: false, truncated: false, rankings: null, fullRanking: null, friends: [], details: new Map(), myPicks: null, voters: 0 };
 
 export function useAwardsData(myUsername) {
   const [state, setState] = useState(EMPTY);
@@ -37,15 +38,18 @@ export function useAwardsData(myUsername) {
         }
         const friendSet = new Set(friends);
         // 1re passe : quels animés faut-il retrouver dans le catalogue ? 2e passe : classements définitifs (égalités départagées par la popularité)
+        // Le classement complet n'est pas limité : tous les animés votés (au plus ceux de 2026 : quelques centaines) sont retrouvés, par paquets de 150.
         const draft = buildAllRankings(ballots, { friends: friendSet, limit: 15 });
-        const ids = [...new Set([...rankingIds(draft), ...(mine.picks || [])])];
+        const everyone = buildRanking(ballots, { mode: "points", scope: "community", limit: Infinity }).list.map(r => r.id);
+        const ids = [...new Set([...rankingIds(draft), ...everyone, ...(mine.picks || [])])];
         const rows = await fetchAnimeByIds(ids).catch(() => []);
         const details = new Map(rows.map(r => [r.mal_id, r]));
         const all = buildAllRankings(ballots, { friends: friendSet, popularity: (id) => details.get(id)?.popularity, limit: 15 });
         const rankings = {};
         for(const scope of SCOPES) { rankings[scope] = {}; for(const mode of RANK_MODES) rankings[scope][mode] = visibleRanking(all[scope][mode], details, 10); }
         if(cancelled) return;
-        setState({ loading: false, error: false, missing: bal.missing || mine.missing, truncated: bal.truncated, rankings, friends, details, myPicks: mine.picks, voters: all.community.points.voters });
+        const fullRanking = buildFullRanking(ballots, details);
+        setState({ loading: false, error: false, missing: bal.missing || mine.missing, truncated: bal.truncated, rankings, fullRanking, friends, details, myPicks: mine.picks, voters: all.community.points.voters });
       } catch {
         if(!cancelled) setState(s => ({ ...s, loading: false, error: true }));
       }

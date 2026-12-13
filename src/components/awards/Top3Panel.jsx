@@ -79,7 +79,7 @@ function PodiumCard({ rank, row, anime, mode, t }) {
   );
 }
 
-export function Top3Panel({ data, pickAnime }) {
+export function Top3Panel({ data, pickAnime, onOpenRanking }) {
   const { myUsername } = useApp();
   const { lang } = useLang();
   const t = awardsText(lang);
@@ -219,10 +219,14 @@ export function Top3Panel({ data, pickAnime }) {
                 return <PodiumCard key={row.id} rank={rank} row={row} anime={data.details.get(row.id)} mode={mode} t={t} />;
               })}
             </div>
-            {rest.length > 0 && (
+            {(rest.length > 0 || onOpenRanking) && (
               <div style={{ marginTop: 14, maxWidth: 520 }}>
-                <button type="button" onClick={() => setExpanded(v => !v)} style={chip(false)} aria-expanded={expanded} data-testid="top10-toggle">{expanded ? t.hideTen : t.showTen}</button>
-                {expanded && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {rest.length > 0 && <button type="button" onClick={() => setExpanded(v => !v)} style={chip(false)} aria-expanded={expanded} data-testid="top10-toggle">{expanded ? t.hideTen : t.showTen}</button>}
+                  {/* la liste « Anime 2026 AniMood » (classement complet de la communauté, en lecture seule) : onglet Classement */}
+                  {onOpenRanking && <button type="button" onClick={onOpenRanking} style={chip(false)} data-testid="open-ranking">{t.fullRankingLink}</button>}
+                </div>
+                {expanded && rest.length > 0 && (
                   <ol style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
                     {rest.map((row, i) => {
                       const a = data.details.get(row.id); const st = stat(mode, row, t);

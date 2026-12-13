@@ -13,7 +13,7 @@ import {
   SCOPES, buildAllRankings, rankingIds, visibleRanking,
   placePick, clearPick, slotsToPicks, sameTop3, gridKey, top3Key, readGrid, writeGrid, readTop3Draft, writeTop3Draft,
   BANNER_LAST_DAY, isBannerSeason, bannerKey, isBannerDismissed, dismissBanner, resetBannerDismissals,
-  PODIUM_POLL_MS, buildPodium, samePodium,
+  PODIUM_POLL_MS, buildPodium, samePodium, buildFullRanking,
 } from "../src/utils/awards2026.js";
 import { onAwardsChanged, notifyAwardsChanged } from "../src/utils/awardsSync.js";
 import { AWARDS_I18N, awardsText } from "../src/constants/awardsI18n.js";
@@ -313,6 +313,92 @@ test("podium du bloc : deux lectures identiques ne redessinent rien ; un point d
   assert.ok(!samePodium(a, mk([], "empty", 0)), "un autre état");
   assert.ok(!samePodium(null, a) && !samePodium(a, undefined));
   assert.ok(samePodium(null, null));
+});
+
+// ── 2 ter. Classement complet : la liste « Anime 2026 AniMood » (onglet « Classement », lecture seule) ──────────────────────────────────────
+test("classement complet : TOUS les animés votés, du plus au moins plébiscité ; les 3 premiers sont exactement le podium du bloc", () => {
+  const ballots = [ballot("a", 1, 2, 3), ballot("b", 1, 3, 4), ballot("c", 2, 1, 5), ballot("d", 1, 2, 6), ballot("e", 7, 8, 9), ballot("f", 9, 8, 7), ballot("g", 10, 1, 2)];
+  const details = new Map(Array.from({ length: 10 }, (_, i) => [i + 1, a26(i + 1, { popularity: i + 1 })]));
+  const full = buildFullRanking(ballots, details);
+  assert.equal(full.voters, 7);
+  assert.equal(full.list.length, 10, "aucune limite : les 10 animés cités sont là (le classement des 15 premiers de l'onglet Top 3 ne l'aurait pas montré s'il y en avait plus)");
+  // 1 : 13 pts · 2 : 8 · 7, 9 et 8 : 4 pts (7 et 9 ont un n°1 : le plus populaire des deux d'abord ; 8 n'en a pas) · 10 et 3 : 3 pts (10 a un n°1) · 4, 5, 6 : 1 pt, par popularité
+  assert.deepEqual(full.list.map((r) => r.id), [1, 2, 7, 9, 8, 10, 3, 4, 5, 6]);
+  const pts = full.list.map((r) => r.points);
+  assert.deepEqual(pts, [...pts].sort((x, y) => y - x), "les points ne font que baisser");
+  assert.deepEqual(full.list.slice(0, 3).map((r) => r.id), buildPodium(ballots, details).top.map((r) => r.id), "mêmes trois premiers que le podium");
+  const all = buildAllRankings(ballots, { popularity: (id) => details.get(id)?.popularity });
+  assert.deepEqual(full.list.map((r) => r.id), visibleRanking(all.community.points, details, 100).list.map((r) => r.id), "et mêmes places que le classement « Points » de l'onglet Top 3");
+});
+
+test("classement complet : très longue liste (300 animés), égalités départagées (n°1, votes, popularité), animés inconnus écartés, entrées sans erreur", () => {
+  const ballots = Array.from({ length: 100 }, (_, i) => ballot(`m${i}`, 100 + (i % 100), 200 + ((i * 7) % 100), 300 + ((i * 13) % 100)));
+  const details = new Map();
+  for (let id = 100; id < 400; id++) details.set(id, a26(id, { popularity: 1000 - id }));
+  const full = buildFullRanking(ballots, details);
+  assert.equal(full.list.length, 300);
+  assert.equal(new Set(full.list.map((r) => r.id)).size, 300, "chaque animé une seule fois");
+  for (let i = 1; i < full.list.length; i++) {
+    const a = full.list[i - 1], b = full.list[i];
+    assert.ok(a.points > b.points || (a.points === b.points && (a.firsts > b.firsts || (a.firsts === b.firsts && (a.mentions >= b.mentions)))), `ordre cassé entre ${a.id} et ${b.id}`);
+  }
+  // un animé retrouvé dans le catalogue seulement : les autres sont écartés mais le nombre de votants reste celui de tous les votes
+  const partial = buildFullRanking(ballots, new Map([[100, a26(100)], [250, a26(250)]]));
+  assert.ok(partial.list.every((r) => r.id === 100 || r.id === 250));
+  assert.equal(partial.voters, 100);
+  assert.deepEqual(buildFullRanking([], new Map()), { voters: 0, minMentions: 2, list: [] });
+  assert.deepEqual(buildFullRanking(null, null).list, []);
+  const frozen = Object.freeze([Object.freeze(ballot("a", 1, 2, 3))]);
+  assert.doesNotThrow(() => buildFullRanking(frozen, new Map([[1, a26(1)]])), "les votes lus ne sont jamais modifiés");
+});
+
+test("classement complet : égalité parfaite → l'animé le plus populaire d'abord (comme le podium)", () => {
+  const ballots = [ballot("a", 1, 2, 3), ballot("b", 2, 1, 3)];
+  const pop = (a, b, c) => new Map([[1, a26(1, { popularity: a })], [2, a26(2, { popularity: b })], [3, a26(3, { popularity: c })]]);
+  assert.deepEqual(buildFullRanking(ballots, pop(50, 10, 5)).list.map((r) => r.id), [2, 1, 3]);
+  assert.deepEqual(buildFullRanking(ballots, pop(5, 10, 7)).list.map((r) => r.id), [1, 2, 3]);
+});
+
+test("onglet « Classement » : lecture seule, aucun moyen de modifier la liste (ni glisser, ni saisie, ni retrait) ; seuls « Réessayer » et « Mon top 3 » sont des boutons", () => {
+  const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const panel = read("components/awards/RankingPanel.jsx");
+  const code = panel.replace(/\/\/.*$/gm, "");                         // sans les commentaires (qui parlent de « glisser-déposer » pour dire qu'il n'y en a pas)
+  for (const forbidden of [/draggable/i, /onDrag/, /onPointerDown/, /onKeyDown/, /SortableGrid/, /data-sort/, /<input/, /<textarea/, /<select/, /contentEditable/i, /onChange/, /useState/, /saveMe|saveMyBallot|deleteMyBallot|sb\.query|fetch\(/]) {
+    assert.doesNotMatch(code, forbidden, `l'onglet Classement ne doit pas contenir ${forbidden}`);
+  }
+  const clicks = (code.match(/onClick=\{[^}]*\}/g) || []).map((c) => c.replace(/\s+/g, " "));
+  assert.deepEqual(clicks.sort(), ["onClick={data.refresh}", "onClick={onOpenTop3}"].sort(), "les seuls boutons : Réessayer (relire) et Mon top 3 (changer d'onglet)");
+  assert.match(code, /data-testid="ranking-readonly"/, "le cadenas « Lecture seule » est affiché");
+  assert.match(code, /<ol[^>]*data-testid="ranking-list"/, "une vraie liste ordonnée");
+  assert.match(panel, /buildFullRanking/, "le calcul vient de utils/awards2026.js");
+});
+
+test("onglet « Classement » dans la fenêtre : 2e onglet, après Top 3 ; le lien du podium l'ouvre directement ; le lien de l'onglet Top 3 aussi", () => {
+  const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const hub = read("components/awards/AwardsHub.jsx");
+  assert.match(hub, /id: "top3"[\s\S]*id: "ranking"[\s\S]*id: "tierlist"[\s\S]*id: "grid"/, "Top 3, Classement, Tierlist, Grille");
+  assert.match(hub, /pane\("ranking", <RankingPanel data=\{data\}/, "le panneau reçoit les données déjà lues (aucune lecture de plus)");
+  assert.doesNotMatch(hub, /<RankingPanel[^>]*pickAnime/, "pas de sélecteur d'animé dans le classement");
+  assert.match(hub, /minmax\(max-content, 1fr\)/, "4 onglets : chaque colonne au moins aussi large que son libellé");
+  assert.match(read("components/awards/useAwardsData.js"), /buildFullRanking\(/, "le classement complet est calculé avec les données de la fenêtre");
+  assert.match(read("App.jsx"), /onOpenRanking=\{\(\) => setShowAwards\("ranking"\)\}/, "le bloc de fin d'année ouvre la fenêtre sur le classement");
+  assert.match(read("App.jsx"), /initialTab=\{showAwards === "ranking" \? "ranking" : "top3"\}/);
+  assert.match(read("components/awards/Podium.jsx"), /data-testid="yearend-ranking"/, "lien sous le podium");
+  assert.match(read("components/awards/Top3Panel.jsx"), /data-testid="open-ranking"/, "lien dans l'onglet Top 3");
+});
+
+test("onglet « Classement » : textes français et anglais (titre, lecture seule, compteur, « mon n° »)", () => {
+  for (const lang of ["fr", "en"]) {
+    const t = awardsText(lang);
+    for (const key of ["tabRanking", "rankingTitle", "rankingReadOnly", "rankingIntro", "rankingHow", "rankingCta", "fullRankingLink", "podiumAll"]) assert.ok(String(t[key]).length > 2, `${lang}.${key}`);
+    assert.match(t.rankingCount(12, 23), /12/);
+    assert.match(t.rankingCount(12, 23), /23/);
+    assert.match(t.rankingMine(2), /2/);
+  }
+  assert.equal(awardsText("fr").rankingTitle, "Anime 2026 AniMood");
+  assert.match(AWARDS_I18N.fr.rankingIntro, /personne ne peut la modifier/);
+  assert.match(AWARDS_I18N.en.rankingIntro, /nobody can edit it/);
+  assert.equal(awardsText("fr").rankingCount(1, 1), "1 animé classé · 1 votant");
 });
 
 test("vote enregistré ou retiré : les abonnés (le podium du bloc) sont prévenus ; se désabonner suffit ; un abonné qui plante n'empêche pas les autres", () => {
@@ -1068,7 +1154,7 @@ test("textes : le podium du bloc a ses textes ; le libellé d'une place donne le
   assert.match(AWARDS_I18N.en.podiumSub, /total points/i);
 });
 
-test("fenêtre AniMood 2026 : habillage festif de GameModal (croix « Close » conservée), trois gros onglets accessibles au clavier", () => {
+test("fenêtre AniMood 2026 : habillage festif de GameModal (croix « Close » conservée), quatre gros onglets accessibles au clavier", () => {
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   const modal = read("components/Modal.jsx"), hub = read("components/awards/AwardsHub.jsx");
   assert.match(modal, /festive = false, hero = null/);
@@ -1076,7 +1162,7 @@ test("fenêtre AniMood 2026 : habillage festif de GameModal (croix « Close » c
   assert.match(hub, /<GameModal[^>]*\bfestive\b/, "la fenêtre utilise l'habillage festif");
   assert.match(hub, /role="tablist"/); assert.match(hub, /role="tab"/); assert.match(hub, /aria-selected/);
   for(const key of ["ArrowRight", "ArrowLeft", "Home", "End"]) assert.ok(hub.includes(`"${key}"`), `touche ${key}`);
-  assert.match(hub, /id: "top3"[\s\S]*id: "tierlist"[\s\S]*id: "grid"/, "les trois onglets, dans l'ordre");
+  assert.match(hub, /id: "top3"[\s\S]*id: "ranking"[\s\S]*id: "tierlist"[\s\S]*id: "grid"/, "les quatre onglets, dans l'ordre");
   assert.match(hub, /minHeight: 5\d/, "onglets d'au moins 50 px de haut (faciles à viser)");
 });
 

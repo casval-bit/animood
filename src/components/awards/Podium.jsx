@@ -43,8 +43,8 @@ function Column({ col, row, loading, onOpen, t }) {
   );
 }
 
-/** `podium` : résultat de useCommunityPodium ({ status, voters, top }). `onOpen` : ouvre la fenêtre AniMood 2026. */
-export function Podium({ podium, onOpen, t }) {
+/** `podium` : résultat de useCommunityPodium ({ status, voters, top }). `onOpen` : ouvre la fenêtre AniMood 2026 ; `onOpenRanking` : l'ouvre sur « Classement » (la liste complète). */
+export function Podium({ podium, onOpen, onOpenRanking, t }) {
   const loading = podium.status === "loading";
   const empty = podium.status === "empty";
   return (
@@ -63,6 +63,14 @@ export function Podium({ podium, onOpen, t }) {
           return <Column key={`${col.rank}-${row?.id ?? (loading ? "load" : "none")}`} col={col} row={row} loading={loading} onOpen={onOpen} t={t} />;
         })}
       </ol>
+      {onOpenRanking && !loading && !empty && (
+        <div style={{ marginTop: 6, textAlign: "center" }}>
+          <button type="button" onClick={onOpenRanking} data-testid="yearend-ranking"
+            style={{ minHeight: 32, padding: "5px 10px", background: "none", border: "none", cursor: "pointer", fontSize: 11.5, fontWeight: 800, color: "#fde68a", textDecoration: "underline", textUnderlineOffset: 3 }}>
+            {t.podiumAll} →
+          </button>
+        </div>
+      )}
       {empty && <p data-testid="yearend-podium-empty" style={{ margin: "8px 0 0", textAlign: "center", fontSize: 11.5, lineHeight: 1.45, color: SOFT }}>{t.podiumEmpty}</p>}
       {loading && <span className="sr-only">{t.podiumLoading}</span>}
     </div>
