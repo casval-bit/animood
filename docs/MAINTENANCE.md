@@ -160,6 +160,15 @@ Tout ce bloc marche **sur le site, dans l'appli de bureau et dans l'APK** (la «
 
 ---
 
+## 📰 Articles AniMood (cartes du Forum et fenêtre de lecture)
+
+- **Où** : le contenu et les dates sont dans `src/constants/editorialArticles.js` (`from` / `until` : l'article n'apparaît que dans cette fenêtre de dates ; `?articles=all` dans l'adresse force l'affichage, pour les revoir après leur fin). L'affichage est dans `src/components/EditorialArticles.jsx` : deux cartes en haut du Forum, puis la fenêtre « Lire l'article ». Les affiches et les liens vers les fiches viennent d'`anime_cache` (`fetchTitleSuggestions`), jamais de Jikan ; le fragment `must` d'un animé évite de lier la mauvaise saison.
+- **Fenêtre de lecture (v.15.05)** : large (`max-w-6xl`) et **de hauteur fixe** sur ordinateur (`lg:h-[min(640px,86vh)]`), donc la même d'une section à l'autre. À gauche le titre, l'intro et les **onglets** (un onglet par section de l'article) ; à droite **une seule section à la fois**, avec en bas le mot de la fin, les sources et « En discuter sur le forum ». Chaque colonne défile seule si l'écran est bas. Sous 1024 px tout s'empile (en-tête, onglets qui défilent côte à côte, section, pied) et c'est la fenêtre entière qui défile. Onglets accessibles : `role="tablist"`, flèches, Début et Fin au clavier. Toutes les sections sont dans la page (masquées) pour que leurs affiches soient déjà chargées au changement d'onglet.
+- **Taille des fiches** : à partir de `xl` (1280 px), elle dépend du nombre d'animés de la section (`TIERS` / `tierOf`) pour que chaque onglet remplisse la fenêtre : 1 ou 2 grandes fiches, 3 en liste, 4 moyennes (2 × 2), 5 et plus sur 3 colonnes compactes. Au-delà de **9 animés** par section la colonne de droite défile ; en dessous de `xl` toutes les fiches sont compactes.
+- **Tests** : deux scénarios « forum : l'article… » dans `tests/e2e/smoke.e2e.mjs` (fenêtre large et basse, une section à la fois, clavier, fermeture ; version téléphone).
+
+---
+
 ## 💡 Bon à savoir
 
 - L'appli lit les moods dans `mood_pts_v4`, mais `scripts/sync_new_moods.mjs` (workflow hebdo) écrit encore dans `mood_pts_v2`. `animood_sync.mjs --job=moods` écrit bien dans `mood_pts_v4`.

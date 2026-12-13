@@ -12,6 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, MockDb, seedAnime, buildSite, serve, openApp, shot, until, OUT } from "./support.mjs";
+import { EDITORIAL_ARTICLES } from "../../src/constants/editorialArticles.js";
 
 let browser, site, tmp, baseUrl;
 
@@ -290,4 +291,66 @@ scenario("plantage dans un onglet : le reste de l'appli reste utilisable",
     await tab(page, /Search/).click();
     assert.ok(await until(async () => (await page.locator("[data-quick-anime]").count()) >= 10, 15_000), "un autre onglet marche");
     assert.equal(await crashes(page), 0, "changer d'onglet efface la page de secours");
+  });
+
+// ─── 7. Articles du Forum : fenêtre de lecture large, une section à la fois ───────────────────────────────────────────────
+// `?articles=all` garde les articles affichés même après leur date de fin : le test ne dépend pas du jour où il tourne.
+const ARTICLE = EDITORIAL_ARTICLES[0];
+const openArticle = async (page) => {
+  await ready(page);
+  await tab(page, /Forum/).click();
+  await seen(page.getByRole("button", { name: /Lire l'article/ }));
+  await page.getByRole("button", { name: /Lire l'article/ }).first().click();
+  await seen(page.locator("article"));
+};
+const visiblePanels = (page) => page.locator('[role="tabpanel"]:visible');
+// Taille de mise en page (offsetWidth/Height) : la fenêtre s'ouvre en grossissant (transform), ce que boundingBox() mesurerait en route.
+const articleSize = (page) => page.locator("article").evaluate((el) => ({ w: el.offsetWidth, h: el.offsetHeight }));
+const panelHeading = async (page) => (await visiblePanels(page).first().locator("h3").textContent()).trim();
+
+scenario("forum : l'article s'ouvre en fenêtre large, une section à la fois, onglets au clavier", { path: "/?articles=all" }, async ({ page }) => {
+  await openArticle(page);
+  const tabs = page.getByRole("tab");
+  assert.equal(await tabs.count(), ARTICLE.sections.length, "un onglet par section");
+  assert.equal(await visiblePanels(page).count(), 1, "une seule section affichée à la fois");
+  assert.equal(await panelHeading(page), ARTICLE.sections[0].heading.fr, "la première section est affichée à l'ouverture");
+  // La fenêtre doit rester large et basse (c'est ce qui était reproché à l'ancienne : 768 px de large pour deux fois sa hauteur de contenu).
+  const size = await articleSize(page);
+  const vh = page.viewportSize().height;
+  assert.ok(size.w / size.h >= 1.5 && size.h <= vh * 0.8, `fenêtre large et basse (obtenu ${size.w}x${size.h} dans ${vh} px de haut)`);
+  // Un clic change la section affichée, sans changer la taille de la fenêtre.
+  await tabs.nth(1).click();
+  assert.equal(await panelHeading(page), ARTICLE.sections[1].heading.fr, "l'onglet affiche sa section");
+  assert.equal(await visiblePanels(page).count(), 1);
+  assert.equal(await tabs.nth(1).getAttribute("aria-selected"), "true");
+  assert.deepEqual(await articleSize(page), size, "la fenêtre garde la même taille d'un onglet à l'autre");
+  // Clavier : Fin → dernière section (le focus suit), flèche droite → retour à la première, Début et flèche gauche.
+  await page.keyboard.press("End");
+  assert.equal(await panelHeading(page), ARTICLE.sections.at(-1).heading.fr, "Fin affiche la dernière section");
+  assert.ok(await tabs.last().evaluate((el) => el === document.activeElement), "le focus suit l'onglet choisi");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await panelHeading(page), ARTICLE.sections[0].heading.fr, "la flèche droite boucle sur la première section");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await panelHeading(page), ARTICLE.sections.at(-1).heading.fr, "la flèche gauche boucle sur la dernière section");
+  await page.keyboard.press("Home");
+  assert.equal(await panelHeading(page), ARTICLE.sections[0].heading.fr, "Début affiche la première section");
+  // Fermeture par la croix.
+  await page.locator("article").getByRole("button", { name: "Fermer" }).click();
+  assert.ok(await until(async () => (await page.locator("article").count()) === 0, 5000), "la fenêtre se ferme");
+});
+
+scenario("forum : l'article sur téléphone, onglets qui défilent, une section à la fois",
+  { path: "/?articles=all", viewport: { width: 390, height: 844 }, touch: true },
+  async ({ page }) => {
+    await openArticle(page);
+    const tabs = page.getByRole("tab");
+    assert.equal(await tabs.count(), ARTICLE.sections.length, "un onglet par section");
+    assert.equal(await visiblePanels(page).count(), 1, "une seule section affichée à la fois");
+    await tabs.nth(2).click();
+    assert.equal(await panelHeading(page), ARTICLE.sections[2].heading.fr, "l'onglet touché affiche sa section");
+    assert.equal(await visiblePanels(page).count(), 1);
+    assert.ok((await articleSize(page)).w <= 390, "la fenêtre tient dans l'écran");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, "pas de défilement horizontal de la page");
+    await page.locator("article").getByRole("button", { name: "Fermer" }).click();
+    assert.ok(await until(async () => (await page.locator("article").count()) === 0, 5000), "la fenêtre se ferme");
   });
