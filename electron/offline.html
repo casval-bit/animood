@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'" />
-  <title>AniMood — hors ligne</title>
+  <title>AniMood — offline</title>
   <style>
     html, body { height: 100%; margin: 0; }
     body {
@@ -29,14 +29,25 @@
   </style>
 </head>
 <body>
-  <div class="win" id="win"><button id="min" title="Réduire">&#8211;</button><button id="max" title="Agrandir">&#9633;</button><button id="close" class="x" title="Fermer">&#10005;</button></div>
+  <div class="win" id="win"><button id="min" title="Minimize">&#8211;</button><button id="max" title="Maximize">&#9633;</button><button id="close" class="x" title="Close">&#10005;</button></div>
   <div class="card">
     <img src="icon.png" alt="" />
-    <h1>Pas de connexion</h1>
-    <p>AniMood n'arrive pas à joindre le serveur. Vérifie ta connexion Internet puis réessaie.</p>
-    <button id="retry">Réessayer</button>
+    <h1 id="t-title">No connection</h1>
+    <p id="t-text">AniMood can't reach the server. Check your Internet connection, then try again.</p>
+    <button id="retry">Try again</button>
   </div>
   <script>
+    // Anglais par défaut (comme l'appli) ; français si le système est en français (cette page ne peut pas lire le choix des Paramètres)
+    if (/^fr/i.test(navigator.language || "")) {
+      document.documentElement.lang = "fr";
+      document.title = "AniMood — hors ligne";
+      document.getElementById("t-title").textContent = "Pas de connexion";
+      document.getElementById("t-text").textContent = "AniMood n'arrive pas à joindre le serveur. Vérifie ta connexion Internet puis réessaie.";
+      document.getElementById("retry").textContent = "Réessayer";
+      document.getElementById("min").title = "Réduire";
+      document.getElementById("max").title = "Agrandir";
+      document.getElementById("close").title = "Fermer";
+    }
     const retry = () => window.animood?.retryLoad?.();
     document.getElementById("retry").addEventListener("click", retry);
     window.addEventListener("online", retry);

@@ -58,13 +58,15 @@ export async function serve(outDir) {
  * Ouvre l'appli dans un nouveau contexte de navigateur.
  *   user  : pseudo du membre connecté (session Supabase injectée) ; `guest: true` : visiteur sans compte (mode invité)
  *   path  : adresse à ouvrir (ex. "/anime/7")        desktop : simule l'appli de bureau       touch : téléphone (pas de survol)
+ *   lang  : langue enregistrée dans les Paramètres ("fr" par défaut ; `null` = rien d'enregistré, comme à la toute première visite)
+ *   locale: langue du navigateur (par défaut celle de `lang`) ; sert à vérifier que l'appli ne la devine pas
  *   dpr   : densité de pixels de l'écran (2 = écran « retina » / téléphone récent) ; 1 par défaut
  *   now   : fige la date de la page (Date, millisecondes ou texte) : pour un écran qui dépend du jour (le bloc de fin d'année s'arrête le 15 janvier 2027) ; les minuteries continuent de tourner
  * Renvoie { page, ctx, errors } ; `errors` collecte les erreurs de la page (pageerror et console.error hors réseau).
  */
-export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now, dpr } = {}) {
+export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", locale, theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now, dpr } = {}) {
   const ctx = await browser.newContext({
-    viewport, locale: lang === "fr" ? "fr-FR" : "en-US", serviceWorkers: "block",
+    viewport, locale: locale || (lang === "fr" ? "fr-FR" : "en-US"), serviceWorkers: "block",
     ...(dpr ? { deviceScaleFactor: dpr } : {}),
     ...(touch ? { hasTouch: true, isMobile: true } : {}),
   });
@@ -78,7 +80,7 @@ export async function openApp(browser, db, { url, user = "alice", guest = false,
     try {
       if (session) localStorage.setItem(key, JSON.stringify(session));
       if (guest) localStorage.setItem("animood_guest", "1");
-      localStorage.setItem("animood_lang", lang);
+      if (lang) localStorage.setItem("animood_lang", lang);
       localStorage.setItem("animood_theme", theme);
     } catch { /* stockage bloqué */ }
     if (desktop) window.animood = new Proxy({ isDesktop: true }, { get: (t, p) => (p in t ? t[p] : typeof p === "string" && /^on[A-Z]/.test(p) ? () => () => {} : () => Promise.resolve(null)) });

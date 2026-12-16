@@ -753,3 +753,18 @@ scenario("affiches : sur un écran dense (2×) le grand format est demandé d'ab
   const img = page.locator('[data-quick-anime="2"] img').locator("visible=true").first();
   assert.ok(await until(async () => /^data:image\/svg\+xml,/.test(await img.getAttribute("src")), 15_000), "puis la fausse affiche, sans boucle");
 });
+
+// ─── 11. Langue par défaut (v.16.01) ───────────────────────────────────────────────────────────────────────────────────────────
+// Premier lancement (rien d'enregistré) : anglais, même si le navigateur est en français ; un choix « français » déjà enregistré est gardé.
+scenario("langue : premier lancement en anglais même avec un navigateur en français, le choix « français » enregistré est gardé", { lang: null, locale: "fr-FR" }, async ({ page, url }) => {
+  await ready(page);
+  await seen(page.getByText(/Find your next anime based on your mood/));
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "en", "page en anglais");
+  assert.equal(await page.evaluate(() => localStorage.getItem("animood_lang")), "en", "le défaut est enregistré comme un choix");
+  const fr = await openApp(browser, makeDb(), { url, lang: "fr", locale: "en-US" });
+  try {
+    await ready(fr.page);
+    await seen(fr.page.getByText(/Trouve ton prochain anime selon ton humeur/));
+    assert.equal(await fr.page.evaluate(() => document.documentElement.lang), "fr", "le français choisi n'est pas écrasé par l'anglais par défaut");
+  } finally { await fr.ctx.close(); }
+});

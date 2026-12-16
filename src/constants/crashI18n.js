@@ -1,4 +1,5 @@
-// Textes des pages de secours (components/ErrorBoundary.jsx). Lus hors de tout contexte React : la langue vient de localStorage / du navigateur.
+// Textes des pages de secours (components/ErrorBoundary.jsx). Lus hors de tout contexte React : la langue vient de localStorage (sinon l'anglais, langue par défaut).
+import { resolveLang } from "./lang.js";
 export const CRASH_I18N = {
   fr: {
     pageTitle: "Oups, AniMood a rencontré un problème",
@@ -28,10 +29,9 @@ export const CRASH_I18N = {
   },
 };
 
-/** Langue de la page de secours : celle choisie dans les Paramètres, sinon celle du navigateur (français par défaut). */
+/** Langue de la page de secours : celle choisie dans les Paramètres, sinon la langue par défaut de l'appli (l'anglais). */
 export function crashLang() {
   let l = "";
   try { l = localStorage.getItem("animood_lang") || ""; } catch { /* stockage bloqué */ }
-  if (!l && typeof navigator !== "undefined") l = navigator.language || "";
-  return /^en/i.test(l) ? "en" : "fr";
+  return resolveLang(l);
 }
