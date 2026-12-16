@@ -329,7 +329,7 @@ export function AiringCalendar({ onOpenDetail, me, t }) {
       .sort((x, y) => (y.score || 0) - (x.score || 0)).slice(0, 6).map(a => a.mal_id)
   );
   const passesRules = (a) => {
-    if(!isVisibleInCalendar(a, myStatuses)) return false;
+    if(!isVisibleInCalendar(a)) return false;
     if(acted(a)) return true;
     if(isTvShort(a)) return false;
     if(SPECIAL_TYPES.has(a.type)) return topSpecials.has(a.mal_id) || (a.type === "ONA" && seenEarlier(a));

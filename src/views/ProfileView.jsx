@@ -7,7 +7,10 @@ import { PROFILE_I18N } from "../constants/profileI18n.js";
 import { MOOD_KEYS } from "../constants/moods.js";
 import { jikan } from "../api/jikan.js";
 import { loadAnimeLite } from "../api/animeLite.js";
-import { thumbUrl } from "../utils/posterImage.js";
+import { MiniPoster } from "../components/AdultCover.jsx";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode, adultKept } from "../utils/adultMode.js";
+import { useAdultId } from "../utils/adultIds.js";
 import { follows, sb, posts as postsApi, comments as commentsApi } from "../api/supabase.js";
 import { dispatchPostEvent, addPostEventListener } from "../utils/postEvents.js";
 import { FRAMES, getUnlockedFrames, getBestFrame, getFrameLabel, getFrameDesc } from "../frames/frames.js";
@@ -107,6 +110,7 @@ const getTabs = (t) => [{id:"profile",label:t.tabProfile},{id:"journal",label:t.
 
 // ─── PROFILE POST CARD ────────────────────────────────────────────────────────
 function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false }) {
+  const adultAnime = useAdultId(post.anime_id);   // le post cite un animé pour adultes : pas de titre (utils/adultIds.js)
   const { lang } = useLang();
   const t = PROFILE_I18N[lang] || PROFILE_I18N.fr;
   const [liked, setLiked]             = useState((post.likes||[]).includes(myUsername));
@@ -187,7 +191,7 @@ function ProfilePostCard({ post, myUsername, onLikeUpdate, onDelete, hud = false
                       color:post._type==="written"?"rgb(var(--ac-c084fc))":"rgb(var(--ac-818cf8))"}}>
               {post._type==="written"?"✍️ Post":"💬 Commenté"}
             </span>
-            {post.anime_title && <span style={{fontSize:10,color:"rgb(var(--ac-818cf8))",fontWeight:600}}>📺 {post.anime_title}</span>}
+            {post.anime_title && !adultAnime && <span style={{fontSize:10,color:"rgb(var(--ac-818cf8))",fontWeight:600}}>📺 {post.anime_title}</span>}
           </div>
         </div>
         {post._type==="written" && (
@@ -611,6 +615,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const [journalFilter, setJournalFilter] = useState(null);
   const [customListFilter, setCustomListFilter] = useState(null);
   const [journalGrid, setJournalGrid] = useState(true);
+  const adultMode = useAdultMode();
   const [animeCache, setAnimeCache] = useState({});
   const [favPopup, setFavPopup] = useState(null);
   const [unlockedFrames, setUnlockedFrames] = useState([]);
@@ -1065,7 +1070,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
   const searchForList = async (q) => {
     if(!q.trim()) { setListSearchResults([]); return; }
     try {
-      const res = await jikan.searchAnime({q:q.trim(),limit:8,order_by:"score",sort:"desc"});
+      const res = await jikan.searchAnime({q:q.trim(),limit:8,order_by:"score",sort:"desc"}, { adult: adultKept() });
       setListSearchResults(res.data||[]);
     } catch { /* ignore */ }
   };
@@ -1466,7 +1471,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           <div className="mb-3 flex items-center gap-4 rounded-2xl border border-white/7 bg-white/3 p-4 cursor-pointer hover:bg-white/6 transition"
             onClick={()=>setOpenList("watchlist")}>
             <div className="flex gap-1 shrink-0">
-              {watchlistIds.slice(0,4).map(id=>{const img=thumbUrl(animeCache[id]);return(<div key={id} style={{width:36,height:54,borderRadius:6,overflow:"hidden",background:"rgba(var(--fg-rgb),0.05)",border:"1px solid rgba(var(--fg-rgb),0.08)",flexShrink:0}}>{img&&<img loading="lazy" decoding="async" src={img} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}</div>);})}
+              {watchlistIds.slice(0,4).map(id=><MiniPoster key={id} anime={animeCache[id]}/>)}
               {watchlistIds.length===0&&<div style={{width:36,height:54,borderRadius:6,background:"rgba(var(--fg-rgb),0.04)",border:"2px dashed rgba(var(--fg-rgb),0.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,color:"rgba(var(--fg-rgb),0.2)"}}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
               </div>}
@@ -1485,7 +1490,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
           <div className="mb-3 flex items-center gap-4 rounded-2xl border border-white/7 bg-white/3 p-4 cursor-pointer hover:bg-white/6 transition"
             onClick={()=>setOpenList("highlights")}>
             <div className="flex gap-1 shrink-0">
-              {(me.highlights||[]).slice(0,4).map(id=>{const img=thumbUrl(animeCache[id]);return(<div key={id} style={{width:36,height:54,borderRadius:6,overflow:"hidden",background:"rgba(var(--fg-rgb),0.05)",border:"1px solid rgba(var(--fg-rgb),0.08)"}}>{img&&<img loading="lazy" decoding="async" src={img} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}</div>);})}
+              {(me.highlights||[]).slice(0,4).map(id=><MiniPoster key={id} anime={animeCache[id]}/>)}
               {(me.highlights||[]).length===0&&<div style={{width:36,height:54,borderRadius:6,background:"rgba(var(--fg-rgb),0.04)",border:"2px dashed rgba(var(--fg-rgb),0.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </div>}
@@ -1509,7 +1514,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                 <div key={list.id} className="flex items-center gap-4 rounded-2xl border border-white/7 bg-white/3 p-4 cursor-pointer hover:bg-white/6 transition"
                   onClick={()=>setOpenList(list.id)}>
                   <div className="flex gap-1 shrink-0">
-                    {preview.map(id=>{const img=thumbUrl(animeCache[id]);return(<div key={id} style={{width:36,height:54,borderRadius:6,overflow:"hidden",background:"rgba(var(--fg-rgb),0.05)",border:"1px solid rgba(var(--fg-rgb),0.08)"}}>{img&&<img loading="lazy" decoding="async" src={img} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}</div>);})}
+                    {preview.map(id=><MiniPoster key={id} anime={animeCache[id]}/>)}
                     {preview.length===0&&<div style={{width:36,height:54,borderRadius:6,background:"rgba(var(--fg-rgb),0.04)",border:"2px dashed rgba(var(--fg-rgb),0.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,color:"rgba(var(--fg-rgb),0.2)"}}>📋</div>}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -1669,7 +1674,7 @@ export function ProfileView({ onOpenDetail, onOpenSettings, onOpenUser }) {
                           {listSearchResults.map(a=>(
                             <button key={a.mal_id} onClick={()=>{addAnimeToList(openListData.id,a);setListSearchQuery("");setListSearchResults([]);}}
                               className="flex items-center gap-3 rounded-xl border border-white/6 bg-white/3 p-2.5 text-left hover:bg-white/7 transition">
-                              <img loading="lazy" decoding="async" src={a.images?.jpg?.image_url} alt={a.title} className="h-12 w-8 rounded object-cover"/>
+                              <img loading="lazy" decoding="async" src={a.images?.jpg?.image_url} alt={a.title} className={`h-12 w-8 rounded object-cover ${adultTreatment(a,"search",adultMode)==="blur"?"blur-md":""}`}/>
                               <div>
                                 <div className="text-[12px] font-bold text-slate-100">{a.title}</div>
                                 <div className="text-[10px] text-slate-500">{a.year} · {a.type}</div>

@@ -202,6 +202,21 @@ Pourquoi les affiches étaient lentes (trouvé en lisant le code, sans mesure r�
 
 ---
 
+## 🔞 Contenu pour adultes (v.16.01)
+
+**Règle** : un titre pour adultes (hentai, classement « Rx », genres Hentai / Erotica, « doujin » dans le titre : `isAdultAnime`) n'est affiché **nulle part**, sauf dans la **recherche**, sur **sa fiche** et dans un **profil**, et seulement si Paramètres → Préférences → « Contenu pour adultes » n'est pas sur « Masqué » (réglage par défaut). « Flouté » : affiche floutée (qui se dévoile au survol) + pastille « 18+ » ; « Affiché » : normal. Le réglage est enregistré **dans l'appareil** (`localStorage`, clé `animood_adult`), pas sur le compte.
+
+- **La règle est écrite une seule fois** : `src/utils/adultContent.js` (pur, sans import, testé sous Node). `adultTreatment(anime, surface, mode)` répond `"show"`, `"blur"` ou `"hide"` ; seules les surfaces `"search"` et `"profile"` obéissent au réglage, toutes les autres (accueil, grilles, calendrier, tierlist, fil, forum…) donnent `"hide"` quel que soit le réglage.
+- **Refus par défaut, à la source** : `sb.query` (`src/api/supabase.js`) retire les titres adultes de **toute lecture** de `anime_cache` (en ajoutant `genres` et `rating` au `select=` s'ils manquent), sauf si l'appelant passe `{ adult: true }`. Un écran qu'on oublierait ne peut donc pas en laisser passer. Seuls la fiche (`getAnimeFromCache`), la recherche, le sélecteur de favori, l'éditeur de listes du profil et le chargement des affiches du profil (`animeLite.js`) le demandent ; leurs cartes appliquent ensuite `adultTreatment`. Côté Jikan : `sfw=true` tant que le réglage est « Masqué » et, dans tous les cas, `dropAdult` sur ce qui revient.
+- **Profil** : un titre masqué laisse une case « 18+ » (`AdultLockedTile`) à sa place, pour que l'ordre des listes, les rangs et les boutons ne bougent pas (`AnimePoster`, `MiniPoster`, éventails de `ProfileListsDesktop`, Journal d'un autre membre).
+- **Posts du fil et sujets du forum** : ils gardent une copie du titre et de l'affiche de l'animé cité (`anime_title`, `anime_image`). `src/utils/adultIds.js` (`useAdultId`, `useAdultIdSet`) demande par paquets à `anime_cache` si cet animé est adulte et, si oui, ne le nomme ni ne le montre (le texte du post reste).
+- **Liens partagés** : `api/share.js` ne donne aucun aperçu propre à un titre adulte (aperçu par défaut du site).
+- **Calendrier et tierlist** : plus d'exception « sauf si c'est dans ma liste ».
+- **Volontairement laissé de côté** : les statistiques du profil et la compatibilité entre membres (elles lisent `anime_cache` sans le demander : les titres adultes n'y comptent pas) ; la fenêtre d'un artiste (titres d'animés venant d'AnimeThemes, sans classement d'âge) ; le **texte** écrit par un membre.
+- **Tests** : `tests/adultContent.test.mjs` (règle, réglage, câblage), un test dans `tests/shareApi.test.mjs`, et cinq scénarios « adultes : … » de `tests/e2e/smoke.e2e.mjs` (« Masqué », « Flouté », « Affiché », les Paramètres, l'appli de bureau ; l'animé n° 12 y est adulte ET le plus populaire de la base ; Jikan y est simulé et renvoie exprès un titre adulte).
+
+---
+
 ## 💡 Bon à savoir
 
 - L'appli lit les moods dans `mood_pts_v4`, mais `scripts/sync_new_moods.mjs` (workflow hebdo) écrit encore dans `mood_pts_v2`. `animood_sync.mjs --job=moods` écrit bien dans `mood_pts_v4`.

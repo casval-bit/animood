@@ -4157,7 +4157,7 @@ html[data-palette="mocha"][data-theme="light"] {
 }
 
 /* ─── LISIBILITÉ EN THÈME CLAIR — textes d'accent pâles assombris ───────────────────────────────────────────────
-   Généré par scripts/palettes/lighttext.mjs : 264 couleurs de texte pâles (contraste < 4.5 sur le fond clair) sont assombries
+   Généré par scripts/palettes/lighttext.mjs : 265 couleurs de texte pâles (contraste < 4.5 sur le fond clair) sont assombries
    (même teinte, clarté réduite pour atteindre 4.9 ; opacité relevée à 0.8 au moins pour les textes semi-transparents)
    quand <html data-theme="light"> ; le thème sombre n'est pas touché.
    --lt-keep: 1 (hérité) désactive tout cela à l'intérieur d'un îlot sombre. */
@@ -4508,6 +4508,8 @@ html[data-palette="mocha"][data-theme="light"] {
 :root[data-theme="light"] :is(.text-red-400\/80) { color: oklch(from var(--color-red-400) calc(l * (0.54 + 0.46 * var(--lt-keep, 0))) c h / calc(0.8 + 0 * var(--lt-keep, 0))) !important; }
 /* text-red-500 */
 :root[data-theme="light"] :is(.text-red-500) { color: oklch(from var(--color-red-500) calc(l * (0.7 + 0.3 * var(--lt-keep, 0))) c h) !important; }
+/* text-rose-300 */
+:root[data-theme="light"] :is(.text-rose-300) { color: oklch(from var(--color-rose-300) calc(l * (0.54 + 0.46 * var(--lt-keep, 0))) c h) !important; }
 /* text-violet-200 */
 :root[data-theme="light"] :is(.text-violet-200) { color: oklch(from var(--color-violet-200) calc(l * (0.48 + 0.52 * var(--lt-keep, 0))) c h) !important; }
 /* text-violet-300 */

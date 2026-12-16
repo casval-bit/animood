@@ -1,5 +1,6 @@
 // ─── JIKAN CLIENT ─────────────────────────────────────────────────────────────
 import { sb } from "./supabase.js";
+import { dropAdult } from "../utils/adultContent.js";
 
 const JIKAN_BASE = "https://api.jikan.moe/v4";
 export const apiCache = {};
@@ -122,33 +123,37 @@ async function getAnimeData(mal_id) {
 // contrairement à Jikan (3 requêtes/s, 60/min, souvent lent ou en 504). Titre japonais ET anglais :
 // « Attack on Titan » trouve « Shingeki no Kyojin ». Valeur entre guillemets pour que virgules / parenthèses
 // du texte tapé ne cassent pas le filtre or=(…) de PostgREST.
-async function searchAnimeInCache(q, type, limit) {
+async function searchAnimeInCache(q, type, limit, adult = false) {
   const v = encodeURIComponent(`"*${q.replace(/["\\]/g, "")}*"`);
   let url = `anime_cache?or=(title.ilike.${v},title_en.ilike.${v})&order=score.desc.nullslast&limit=${limit}`;
   if(type && type !== "all") url += `&type=eq.${encodeURIComponent(type)}`;
-  return (await sb.query(url)) || [];
+  return (await sb.query(url, { adult })) || [];
 }
 
 export const jikan = {
-  searchAnime: async (params) => {
+  // `adult: true` seulement pour la recherche (et le choix d'un favori) quand le réglage « Contenu pour adultes » n'est pas sur « Masqué » :
+  // sinon aucun titre adulte, ni dans notre base (voir sb.query) ni dans les réponses de Jikan (règle : utils/adultContent.js).
+  searchAnime: async (params, { adult = false } = {}) => {
+    const clean = (res) => (adult ? res : { ...res, data: dropAdult(res?.data) });
     // Notre base d'abord ; Jikan seulement si elle trouve trop peu de résultats
     let cached = [];
     if(params.q && !params.genres && !params.page) {
       try {
-        cached = await searchAnimeInCache(params.q, params.type, params.limit || 24);
+        cached = await searchAnimeInCache(params.q, params.type, params.limit || 24, adult);
         if(cached.length >= 3) return { data: cached.map(supabaseRowToAnime) };
       } catch { /* fall through to Jikan */ }
     }
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k,v]) => v != null && qs.set(k, String(v)));
+    if(!adult) qs.set("sfw", "true");   // Jikan écarte lui-même les titres adultes : ils ne prennent pas de place dans la limite de résultats
     try {
       const res = await jikanCall(`search-${qs}`, `${JIKAN_BASE}/anime?${qs}`);
       // Complète avec ce que notre base avait trouvé (1–2 résultats), sans doublon
       if(cached.length) {
         const ids = new Set((res.data || []).map(a => a.mal_id));
-        return { ...res, data: [...cached.filter(r => !ids.has(r.mal_id)).map(supabaseRowToAnime), ...(res.data || [])] };
+        return clean({ ...res, data: [...cached.filter(r => !ids.has(r.mal_id)).map(supabaseRowToAnime), ...(res.data || [])] });
       }
-      return res;
+      return clean(res);
     } catch(e) {
       // Jikan en panne : on rend ce que notre base a trouvé, même peu
       if(cached.length) return { data: cached.map(supabaseRowToAnime) };
@@ -169,7 +174,8 @@ export const jikan = {
   getPerson:        (id) => jikanCall(`person-${id}`,  `${JIKAN_BASE}/people/${id}/full`),
   getPersonVoices:  (id) => jikanCall(`pva-${id}`,     `${JIKAN_BASE}/people/${id}/voices`),
   getPersonAnime:   (id) => jikanCall(`panim-${id}`,   `${JIKAN_BASE}/people/${id}/anime`),
-  getProducerAnime: (id) => jikanCall(`prod-${id}`,    `${JIKAN_BASE}/anime?producers=${id}&order_by=score&sort=desc&limit=24`),
+  getProducerAnime: (id) => jikanCall(`prod-${id}`,    `${JIKAN_BASE}/anime?producers=${id}&order_by=score&sort=desc&limit=24`)
+    .then(res => (res && Array.isArray(res.data) ? { ...res, data: dropAdult(res.data) } : res)),
   getProducerFull:  (id) => jikanCall(`prodfull-${id}`, `${JIKAN_BASE}/producers/${id}/full`),
 };
 
@@ -193,15 +199,15 @@ export async function fetchPopularAnime(limit = 24, type = null) {
 // ─── Live title suggestions for the search autocomplete — Supabase-only, no rate limit ───
 // Prefix match first (so "Att" surfaces "Attack on Titan" via its English title before
 // unrelated mid-word hits), falling back to a substring search when too few prefix hits exist.
-export async function fetchTitleSuggestions(q, limit = 10) {
+export async function fetchTitleSuggestions(q, limit = 10, { adult = false } = {}) {
   const t = q.trim();
   if(!t) return [];
   const enc = encodeURIComponent(t);
   const select = "mal_id,title,title_en,image_url,large_image,score,year,type,episodes,genres";
   try {
-    const prefixRows = await sb.query(`anime_cache?or=(title.ilike.${enc}*,title_en.ilike.${enc}*)&order=score.desc.nullslast&limit=${limit}&select=${select}`);
+    const prefixRows = await sb.query(`anime_cache?or=(title.ilike.${enc}*,title_en.ilike.${enc}*)&order=score.desc.nullslast&limit=${limit}&select=${select}`, { adult });
     if(prefixRows?.length >= 3) return prefixRows;
-    const substrRows = await sb.query(`anime_cache?or=(title.ilike.*${enc}*,title_en.ilike.*${enc}*)&order=score.desc.nullslast&limit=${limit}&select=${select}`);
+    const substrRows = await sb.query(`anime_cache?or=(title.ilike.*${enc}*,title_en.ilike.*${enc}*)&order=score.desc.nullslast&limit=${limit}&select=${select}`, { adult });
     return substrRows?.length ? substrRows : (prefixRows || []);
   } catch { return []; }
 }

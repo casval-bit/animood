@@ -11,7 +11,8 @@ import { createBatchLoader } from "../utils/batchLoader.js";
 import { liteQuery } from "../utils/animeLiteQuery.js";
 
 async function fetchRows(ids) {
-  const rows = await sb.query(liteQuery(ids));
+  // `adult: true` : un titre adulte dans la liste d'un profil est lu ; ce sont les cartes (AnimePoster, MiniPoster) qui le masquent ou le floutent
+  const rows = await sb.query(liteQuery(ids), { adult: true });
   return new Map((rows || []).map((r) => [r.mal_id, supabaseRowToAnime(r)]));
 }
 

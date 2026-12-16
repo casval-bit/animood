@@ -14,6 +14,8 @@ import { sb } from "../api/supabase.js";
 import { jikan, supabaseRowToAnime } from "../api/jikan.js";
 import { Modal } from "./Modal.jsx";
 import { POSTER_FALLBACK } from "../utils/posterImage.js";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode, adultKept } from "../utils/adultMode.js";
 import { GRADIENT_PRIMARY } from "../constants/theme.js";
 
 const FALLBACK = POSTER_FALLBACK;     // fausse affiche dessinée dans l'appli (plus de service extérieur)
@@ -39,13 +41,14 @@ function lev(a, b) {
 const typeGroup = (t) => (t === "TV" ? "tv" : t === "Movie" ? "movie" : t ? "ova" : "tv");
 
 // ── AniList ──────────────────────────────────────────────────────────────────
-const AL_QUERY = `query($s:String){Page(perPage:12){media(search:$s,type:ANIME,sort:SEARCH_MATCH){idMal title{romaji english native} synonyms format episodes seasonYear averageScore popularity coverImage{large extraLarge}}}}`;
+// `adult` : garder les titres pour adultes (réglage « Contenu pour adultes » pas sur « Masqué ») ; sinon AniList les écarte lui-même (isAdult:false)
+const alQuery = (adult) => `query($s:String){Page(perPage:12){media(search:$s,type:ANIME,${adult ? "" : "isAdult:false,"}sort:SEARCH_MATCH){idMal title{romaji english native} synonyms format episodes seasonYear averageScore popularity genres coverImage{large extraLarge}}}}`;
 const AL_FORMAT = { TV: "TV", TV_SHORT: "TV", MOVIE: "Movie", OVA: "OVA", ONA: "ONA", SPECIAL: "Special", MUSIC: "Music" };
-async function fetchAniList(q, signal) {
+async function fetchAniList(q, signal, adult = false) {
   const res = await fetch("https://graphql.anilist.co", {
     method: "POST", signal,
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ query: AL_QUERY, variables: { s: q } }),
+    body: JSON.stringify({ query: alQuery(adult), variables: { s: q } }),
   });
   const json = await res.json();
   return (json?.data?.Page?.media || []).filter((m) => m.idMal).map((m, i) => ({
@@ -53,16 +56,16 @@ async function fetchAniList(q, signal) {
     synonyms: m.synonyms || [], type: AL_FORMAT[m.format] || m.format, episodes: m.episodes, year: m.seasonYear,
     score: m.averageScore ? Math.round(m.averageScore) / 10 : null, popularity: m.popularity,
     images: { jpg: { image_url: m.coverImage?.large, large_image_url: m.coverImage?.extraLarge || m.coverImage?.large } },
-    genres: [], _alRank: i,
+    genres: (m.genres || []).map((name) => ({ name })), _alRank: i,   // « Hentai » y est : le titre est reconnu comme adulte (utils/adultContent.js)
   }));
 }
 
 // ── Supabase (cache AniMood) ────────────────────────────────────────────────
 const SEL = "mal_id,title,title_en,title_jp,image_url,large_image,score,year,type,episodes,genres,popularity";
-async function fetchCache(tokens, mode) {
+async function fetchCache(tokens, mode, adult = false) {
   const ors = tokens.map((t) => { const e = encodeURIComponent(t); return `or(title.ilike.*${e}*,title_en.ilike.*${e}*,title_jp.ilike.*${e}*)`; });
   const filter = mode === "all" ? `and=(${ors.join(",")})` : `or=(${tokens.filter((t) => t.length >= 3).map((t) => { const e = encodeURIComponent(t); return `title.ilike.*${e}*,title_en.ilike.*${e}*,title_jp.ilike.*${e}*`; }).join(",")})`;
-  const rows = await sb.query(`anime_cache?${filter}&order=score.desc.nullslast&limit=24&select=${SEL}`);
+  const rows = await sb.query(`anime_cache?${filter}&order=score.desc.nullslast&limit=24&select=${SEL}`, { adult });
   return (rows || []).map(supabaseRowToAnime);
 }
 
@@ -114,6 +117,7 @@ function mergeAll(sources, q) {
 
 export function DesktopAnimeSearchModal({ onSelect, onClose, heading }) {
   const { lang } = useLang();
+  const adultMode = useAdultMode();
   const t = TXT[lang] || TXT.fr;
   const [q, setQ] = useState("");
   const [items, setItems] = useState([]);
@@ -140,20 +144,21 @@ export function DesktopAnimeSearchModal({ onSelect, onClose, heading }) {
       const my = ++run.current;
       ctrl.current = new AbortController();
       const tokens = qn.split(" ").filter(Boolean).slice(0, 5);
+      const adult = adultKept();           // titres pour adultes : seulement si le réglage n'est pas « masqué »
       const sources = {};
       const push = (k) => (rows) => { if (my !== run.current) return; sources[k] = rows || []; setItems(mergeAll(sources, val)); };
       const jobs = [
-        fetchCache(tokens, "all").then(push("cacheAll")),
-        tokens.length > 1 ? fetchCache(tokens, "any").then(push("cacheAny")) : Promise.resolve(),
-        fetchAniList(val.trim(), ctrl.current.signal).then(push("anilist")),
-        jikan.searchAnime({ q: val.trim(), limit: 12, page: 1 }).then((d) => push("jikan")(d?.data || [])),
+        fetchCache(tokens, "all", adult).then(push("cacheAll")),
+        tokens.length > 1 ? fetchCache(tokens, "any", adult).then(push("cacheAny")) : Promise.resolve(),
+        fetchAniList(val.trim(), ctrl.current.signal, adult).then(push("anilist")),
+        jikan.searchAnime({ q: val.trim(), limit: 12, page: 1 }, { adult }).then((d) => push("jikan")(d?.data || [])),
       ].map((p) => p.catch(() => {}));
       await Promise.all(jobs);
       if (my === run.current) setBusy(false);
     }, 280);
   };
 
-  const shown = useMemo(() => items.filter((a) => typeF === "all" || typeGroup(a.type) === typeF), [items, typeF]);
+  const shown = useMemo(() => items.filter((a) => (typeF === "all" || typeGroup(a.type) === typeF) && adultTreatment(a, "search", adultMode) !== "hide"), [items, typeF, adultMode]);
   useEffect(() => { setCursor(0); }, [typeF]);
   useEffect(() => { listRef.current?.querySelector(`[data-i="${cursor}"]`)?.scrollIntoView({ block: "nearest" }); }, [cursor]);
 
@@ -208,7 +213,7 @@ export function DesktopAnimeSearchModal({ onSelect, onClose, heading }) {
               <button key={a.mal_id} data-i={i} onClick={() => onSelect(a)} onMouseEnter={() => setCursor(i)}
                 className="flex items-center gap-3 overflow-hidden rounded-xl text-left transition"
                 style={{ background: on ? "rgba(var(--ac-8b5cf6),0.12)" : "rgba(var(--fg-rgb),0.035)", border: `1px solid ${on ? "rgba(var(--ac-8b5cf6),0.4)" : "rgba(var(--fg-rgb),0.07)"}` }}>
-                <img src={a.images?.jpg?.image_url || FALLBACK} alt="" loading="lazy" onError={(e) => { e.target.src = FALLBACK; }} className="h-16 w-11 shrink-0 object-cover" />
+                <img src={a.images?.jpg?.image_url || FALLBACK} alt="" loading="lazy" onError={(e) => { e.target.src = FALLBACK; }} className={`h-16 w-11 shrink-0 object-cover ${adultTreatment(a, "search", adultMode) === "blur" ? "blur-md" : ""}`} />
                 <div className="min-w-0 flex-1 py-1.5 pr-3">
                   <div className="truncate text-[13px] font-bold leading-tight text-slate-100">{main}</div>
                   {sub && <div className="truncate text-[10px] text-slate-500">{sub}</div>}

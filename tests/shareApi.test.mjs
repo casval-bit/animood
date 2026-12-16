@@ -65,6 +65,25 @@ test("animé : titre, description, affiche et adresse canonique propres à l'ani
   assert.match(res.headers["cache-control"], /s-maxage=300/);
 });
 
+test("titre pour adultes (v.16.01) : aucun aperçu à lui (ni titre, ni résumé, ni affiche), le lien montre l'aperçu par défaut du site", async () => {
+  const adult = { title: "Adulte", title_en: "Adult Secret", synopsis: "Résumé explicite", score: 7, year: 2020, episodes: 2, type: "OVA",
+    large_image: "https://img.test/9.jpg", image_url: "https://img.test/9s.jpg" };
+  TABLES.anime_cache.push({ ...adult, mal_id: 9, genres: [{ name: "Hentai" }], rating: "Rx - Hentai" });
+  TABLES.anime_cache.push({ ...adult, mal_id: 10, genres: [{ name: "Hentai" }] });                       // reconnu par le genre seul
+  TABLES.anime_cache.push({ ...adult, mal_id: 11, genres: [], themes: [{ name: "Erotica" }] });          // ... ou par le thème
+  TABLES.anime_cache.push({ ...adult, mal_id: 12, genres: [], title: "Quelque chose Doujin", title_en: null }); // ... ou par « doujin » dans le titre
+  for (const id of ["9", "10", "11", "12"]) {
+    const res = await call({ type: "anime", id });
+    assert.equal(res.statusCode, 200, id);
+    assert.match(res.body, /<title>AniMood<\/title>/, `${id} : titre par défaut`);
+    assert.ok(!/Adult Secret|Résumé explicite|Doujin|img\.test\/(9|10|11|12)/.test(res.body), `${id} : rien du titre adulte dans la page`);
+    assert.equal(meta(res.body, "property", "og:image"), "https://animood.me/og-default.png", `${id} : affiche par défaut`);
+    assert.equal(meta(res.body, "name", "description"), "Description par défaut", `${id} : description par défaut`);
+  }
+  // un titre tout public juste à côté reste normal
+  assert.equal(meta((await call({ type: "anime", id: "7" })).body, "property", "og:image"), "https://img.test/7.jpg");
+});
+
 test("sujet du forum : titre échappé, auteur et nombre de réponses dans la description", async () => {
   const res = await call({ type: "thread", id: "12" });
   assert.match(res.body, /<title>Sujet &quot;piégé&quot; &lt;b&gt; — Forum AniMood<\/title>/);

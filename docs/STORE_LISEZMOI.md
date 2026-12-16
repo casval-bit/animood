@@ -43,8 +43,10 @@ Partner Center → ton app → **Démarrer la soumission** :
 1. **Plateformes de streaming perso** : une appli qui aide à accéder à des sites de streaming non officiels peut être refusée
    (règles 11.2 « droits d'auteur » et 11.8 « activité illégale »). **La version installée depuis le Store masque donc cette fonction**
    (bouton « + Ma plateforme » et section des réglages) ; l'appli téléchargée hors Store la garde.
-2. **Contenu adulte** : les règles imposent un contenu de fiche compatible PEGI 12 (règle 11.1). L'appli interroge Jikan avec `sfw:false`,
-   donc des animés pour adultes peuvent apparaître (affiches, synopsis). À filtrer pour le Store avant la soumission (je peux le faire).
+2. **Contenu adulte** : les règles imposent un contenu de fiche compatible PEGI 12 (règle 11.1). Depuis la v.16.01 les titres pour adultes sont
+   **masqués partout par défaut** (Jikan reçoit `sfw=true`, notre base les écarte) et ne peuvent apparaître que dans la recherche, sur leur fiche et dans
+   un profil, si l'utilisateur choisit « Flouté » ou « Affiché » dans Paramètres → Préférences → « Contenu pour adultes » (voir `docs/MAINTENANCE.md`).
+   Pour la version Store, le plus sûr est de retirer ce réglage (par exemple ne garder que `"hide"` dans `ADULT_MODES`, `src/utils/adultContent.js`, et ne plus afficher la section dans les Paramètres) ; à décider avant la soumission.
 3. **Contenu des utilisateurs** (forum, messages, profils) : le Store attend signalement + modération + blocage (le blocage existe ; vérifier le signalement).
 4. **Images et textes** d'animés (affiches venant de MyAnimeList/AniList) : le Store demande que tout contenu soit sous licence ou autorisé (règle 11.2).
    Le risque est réel mais rarement vérifié en pratique.

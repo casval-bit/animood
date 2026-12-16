@@ -5,6 +5,7 @@ import { jikan } from "../api/jikan.js";
 import { Spinner } from "./Spinner.jsx";
 import { Modal } from "./Modal.jsx";
 import { PERSON_FALLBACK } from "../utils/posterImage.js";
+import { findAdultIds } from "../utils/adultIds.js";
 
 const FALLBACK = PERSON_FALLBACK;     // image dessinée dans l'appli (plus de service extérieur)
 
@@ -26,7 +27,10 @@ export function PersonModal({ personId, onClose, onOpenDetail }) {
         const map = {};
         (animeRoles.data||[]).forEach(a => { const id=a.anime?.mal_id; if(id) map[id]={mal_id:id,title:a.anime?.title,img:a.anime?.images?.jpg?.image_url,role:a.position}; });
         (voices.data||[]).forEach(v => { const id=v.anime?.mal_id; if(id && !map[id]) map[id]={mal_id:id,title:v.anime?.title,img:v.anime?.images?.jpg?.image_url,role:`VA · ${v.character?.name}`}; });
-        setAnimes(Object.values(map).slice(0,24));
+        // Les rôles venant de Jikan ne disent pas si l'animé est pour adultes : on le demande à notre base et on ne montre pas ces titres (utils/adultIds.js)
+        const roles = Object.values(map);
+        const adult = await findAdultIds(roles.map(a => a.mal_id));
+        setAnimes(roles.filter(a => !adult.has(a.mal_id)).slice(0,24));
       } catch(e) { console.error(e); }
       finally { setLoading(false); }
     })();

@@ -26,9 +26,9 @@ test("le son des notifications est dans l'onglet Notifications, après la cloche
   assert.match(notifications, /\{!guest && \(\s*<Section title=\{t\.alertSoundTitle\}>/);
 });
 
-test("Préférences ne garde que l'apparence, les couleurs et la langue", () => {
+test("Préférences ne garde que l'apparence, les couleurs, la langue et le contenu pour adultes (v.16.01)", () => {
   const titles = [...preferences.matchAll(/<Section title=\{t\.(\w+)\}>/g)].map((m) => m[1]);
-  assert.deepEqual(titles, ["appearance", "palette", "language"]);
+  assert.deepEqual(titles, ["appearance", "palette", "language", "adultTitle"]);
 });
 
 test("l'onglet Notifications existe sur le site, l'APK et l'appli de bureau ; Sons et Streaming restent propres au bureau", () => {

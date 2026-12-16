@@ -274,7 +274,9 @@ test("cartes d'affiche : bonne taille (posterImgProps), première rangée priori
   for (const f of [["views", "ForumView.jsx"], ["components", "ChristmasPick.jsx"], ["views", "ProfileListsDesktop.jsx"]]) {
     assert.match(readLF("src", ...f), /thumbUrl/, `${f.join("/")} : vignette en format moyen`);
   }
-  assert.equal((readLF("src", "views", "ProfileView.jsx").match(/thumbUrl\(animeCache\[id\]\)/g) || []).length, 3, "les trois éventails de 36 × 54 px du profil");
+  // v.16.01 : les trois éventails de 36 × 54 px du profil passent par MiniPoster (case « 18+ » / affiche floutée pour un titre adulte), qui garde la vignette moyenne
+  assert.equal((readLF("src", "views", "ProfileView.jsx").match(/<MiniPoster key=\{id\} anime=\{animeCache\[id\]\}\/>/g) || []).length, 3, "les trois éventails de 36 × 54 px du profil");
+  assert.match(readLF("src", "components", "AdultCover.jsx"), /thumbUrl\(anime\)/, "MiniPoster : vignette en format moyen");
   assert.match(readLF("src", "components", "StudioModal.jsx"), /posterImgProps\(a, \{ sizes: POSTER_SIZES\.tile \}\)/);
 });
 

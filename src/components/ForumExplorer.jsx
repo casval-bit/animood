@@ -12,6 +12,7 @@ import { Spinner } from "./Spinner.jsx";
 import { getForumTags } from "../constants/forumTags.js";
 import { GLASS, GLASS_STYLE, GRADIENT_PRIMARY } from "../constants/theme.js";
 import { withAlpha } from "../utils/withAlpha.js";
+import { useAdultId } from "../utils/adultIds.js";
 
 const PAGE = 15;
 const HIST_LIMIT = 5000;
@@ -98,19 +99,20 @@ function Block({ title, children }) {
 
 function ResultRow({ th, words, profile, replyCount, unread, onOpen, lang, t }) {
   const snippet = snippetOf(th.body, words);
+  const adultAnime = useAdultId(th.anime_id);   // le sujet cite un animé pour adultes : ni son titre ni son affiche (utils/adultIds.js)
   return (
     <button type="button" onClick={() => onOpen(th)}
       className="grid w-full grid-cols-[44px_1fr_auto] items-center gap-3.5 border-b border-white/5 px-4 py-3 text-left transition last:border-b-0 hover:bg-white/5">
       {th.image_url
         ? <img loading="lazy" decoding="async" src={th.image_url} alt="" className="h-11 w-11 rounded-xl object-cover" onError={e => { e.target.style.display = "none"; }} />
-        : th.anime_image
+        : th.anime_image && !adultAnime
           ? <img loading="lazy" decoding="async" src={th.anime_image} alt="" className="h-11 w-11 rounded-xl object-cover" onError={e => { e.target.style.display = "none"; }} />
           : <Avatar profile={profile} size={40} fallback={th.username.slice(0, 2).toUpperCase()} className="text-[11px]" />}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[13.5px] font-bold leading-tight text-slate-100"><Highlight text={th.title} words={words} /></span>
           {(th.tags || []).slice(0, 3).map(id => <TagPill key={id} id={id} />)}
-          {th.anime_title && (
+          {th.anime_title && !adultAnime && (
             <span className="max-w-[220px] truncate rounded-full bg-white/6 px-2 py-0.5 text-[9.5px] font-bold text-slate-400">🎬 <Highlight text={th.anime_title} words={words} /></span>
           )}
         </div>

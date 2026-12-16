@@ -60,11 +60,12 @@ export async function serve(outDir) {
  *   path  : adresse à ouvrir (ex. "/anime/7")        desktop : simule l'appli de bureau       touch : téléphone (pas de survol)
  *   lang  : langue enregistrée dans les Paramètres ("fr" par défaut ; `null` = rien d'enregistré, comme à la toute première visite)
  *   locale: langue du navigateur (par défaut celle de `lang`) ; sert à vérifier que l'appli ne la devine pas
+ *   adult : réglage « Contenu pour adultes » enregistré dans les Paramètres ("hide" | "blur" | "show") ; rien d'enregistré par défaut (= « masqué »)
  *   dpr   : densité de pixels de l'écran (2 = écran « retina » / téléphone récent) ; 1 par défaut
  *   now   : fige la date de la page (Date, millisecondes ou texte) : pour un écran qui dépend du jour (le bloc de fin d'année s'arrête le 15 janvier 2027) ; les minuteries continuent de tourner
  * Renvoie { page, ctx, errors } ; `errors` collecte les erreurs de la page (pageerror et console.error hors réseau).
  */
-export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", locale, theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now, dpr } = {}) {
+export async function openApp(browser, db, { url, user = "alice", guest = false, lang = "fr", locale, theme = "dark", path: startPath = "/", viewport = { width: 1280, height: 860 }, touch = false, desktop = false, now, dpr, adult } = {}) {
   const ctx = await browser.newContext({
     viewport, locale: locale || (lang === "fr" ? "fr-FR" : "en-US"), serviceWorkers: "block",
     ...(dpr ? { deviceScaleFactor: dpr } : {}),
@@ -76,15 +77,16 @@ export async function openApp(browser, db, { url, user = "alice", guest = false,
     access_token: makeJwt(email), refresh_token: "r-" + user, token_type: "bearer", expires_in: 864000, expires_at: Math.floor(Date.now() / 1000) + 864000,
     user: { id: "u-" + user, aud: "authenticated", role: "authenticated", email, user_metadata: { full_name: user }, app_metadata: {}, created_at: new Date().toISOString() },
   };
-  await ctx.addInitScript(({ key, session, guest, lang, theme, desktop }) => {
+  await ctx.addInitScript(({ key, session, guest, lang, theme, desktop, adult }) => {
     try {
       if (session) localStorage.setItem(key, JSON.stringify(session));
       if (guest) localStorage.setItem("animood_guest", "1");
       if (lang) localStorage.setItem("animood_lang", lang);
+      if (adult) localStorage.setItem("animood_adult", adult);
       localStorage.setItem("animood_theme", theme);
     } catch { /* stockage bloqué */ }
     if (desktop) window.animood = new Proxy({ isDesktop: true }, { get: (t, p) => (p in t ? t[p] : typeof p === "string" && /^on[A-Z]/.test(p) ? () => () => {} : () => Promise.resolve(null)) });
-  }, { key: `sb-${REF}-auth-token`, session, guest, lang, theme, desktop });
+  }, { key: `sb-${REF}-auth-token`, session, guest, lang, theme, desktop, adult });
 
   await ctx.route(`https://${REF}.supabase.co/**`, async (route) => {
     const req = route.request();

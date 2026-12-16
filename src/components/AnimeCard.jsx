@@ -6,14 +6,23 @@ import { useLang } from "../context/useLang.js";
 import { ANIME_CARD_I18N } from "../constants/animeCardI18n.js";
 import { quickProps } from "../utils/quickActions.js";
 import { posterImgProps, posterUrls, POSTER_SIZES } from "../utils/posterImage.js";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode } from "../utils/adultMode.js";
+import { AdultBadge, AdultLockedTile, ADULT_BLUR_CLASS } from "./AdultCover.jsx";
 
 // Affiche en bonne taille (moyen ou grand selon l'écran, voir utils/posterImage.js) ; fausse affiche dessinée en local si elle ne charge pas.
 const hasPoster = (anime) => { const { medium, large } = posterUrls(anime); return !!(medium || large); };
 
 // ─── Full card — poster + title + meta + genres (+ optional mood tags) ────────
 // `priority` : carte visible dès l'ouverture de la page (première rangée) → son affiche se charge tout de suite, avant les autres.
-export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", quickAction = "watched", activity = null, priority = false }) {
+// `surface` : où la carte est montrée ("search" pour les résultats d'une recherche ; sinon "other") ; un titre pour adultes n'est montré que
+// dans la recherche, et selon le réglage (masqué : pas de carte ; flouté : affiche floutée), voir utils/adultContent.js.
+export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", quickAction = "watched", activity = null, surface = "other", priority = false }) {
   const { lang } = useLang();
+  const adultMode = useAdultMode();
+  const treatment = adultTreatment(anime, surface, adultMode);
+  if(treatment === "hide") return null;
+  const blurred = treatment === "blur";
   const t = ANIME_CARD_I18N[lang] || ANIME_CARD_I18N.fr;
   const genres = (anime.genres || []).map(g => g.name || g).slice(0, 2);
   const tags = moodPts ? getMoodTags(moodPts) : [];
@@ -22,7 +31,7 @@ export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", 
 
   return (
     <div
-      {...quickProps(anime.mal_id)}
+      {...quickProps(blurred ? null : anime.mal_id)}
       role="button" tabIndex={0}
       onClick={() => onClick?.(anime)}
       onKeyDown={e => { if(e.key==="Enter"||e.key===" ") { e.preventDefault(); onClick?.(anime); } }}
@@ -32,8 +41,9 @@ export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", 
       <div className="relative aspect-2/3 w-full overflow-hidden bg-black/20">
         <img {...posterImgProps(anime, { sizes: POSTER_SIZES.card, priority })}
           alt={anime.title}
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+          className={`h-full w-full object-cover transition duration-300 ${blurred ? ADULT_BLUR_CLASS : "group-hover:scale-105"}`}
         />
+        {blurred && <AdultBadge />}
         <QuickActionIcons anime={anime} variant={quickAction} />
         {anime.score && (
           <div className="absolute bottom-1.5 right-1.5 rounded-md bg-black/80 px-1.5 py-0.5">
@@ -77,7 +87,10 @@ export function AnimeCard({ anime, onClick, statusDot, moodPts, className = "", 
 
 // ─── Poster-only tile — favorites slots, "derniers complétés", journal grid ───
 // `quick` : false coupe la carte de survol / d'appui long sur cette affiche (le temps d'un glisser-déposer de liste, voir components/SortableGrid.jsx).
-export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, loading, quick = true }) {
+// `surface` : "profile" (c'est son rôle : listes, favoris, derniers vus). Un titre pour adultes y suit le réglage : masqué → case « 18+ » sans affiche
+// ni titre (elle garde sa place : ordre de la liste, rang), flouté → affiche floutée, affiché → normal.
+export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, loading, quick = true, surface = "profile" }) {
+  const adultMode = useAdultMode();
   if(empty) {
     return (
       <button
@@ -88,10 +101,13 @@ export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, lo
       </button>
     );
   }
+  const treatment = adultTreatment(anime, surface, adultMode);
+  if(treatment === "hide") return <AdultLockedTile />;
+  const blurred = treatment === "blur";
   const img = anime ? hasPoster(anime) : false;
   return (
     <button
-      {...quickProps(quick ? anime?.mal_id : null)}
+      {...quickProps(quick && !blurred ? anime?.mal_id : null)}
       onClick={() => anime && onClick?.(anime)}
       className="group relative aspect-2/3 overflow-hidden rounded-xl border border-white/8 bg-white/4 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-[0_10px_30px_rgba(0,0,0,.4)]"
     >
@@ -99,8 +115,9 @@ export function AnimePoster({ anime, onClick, statusDot, empty, onEmptyClick, lo
         <div className="flex h-full w-full items-center justify-center"><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-violet-400" /></div>
       )}
       {img && (
-        <img {...posterImgProps(anime, { sizes: POSTER_SIZES.tile })} draggable={false} alt={anime?.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+        <img {...posterImgProps(anime, { sizes: POSTER_SIZES.tile })} draggable={false} alt={anime?.title} className={`h-full w-full object-cover transition duration-300 ${blurred ? ADULT_BLUR_CLASS : "group-hover:scale-105"}`} />
       )}
+      {blurred && <AdultBadge className="left-1 top-1" />}
       {statusDot && <div className="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full" style={{ background: statusDot, boxShadow: `0 0 4px ${statusDot}` }} />}
     </button>
   );

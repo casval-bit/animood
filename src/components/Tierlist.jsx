@@ -157,8 +157,8 @@ export function TierlistStudio({ awards = false } = {}) {
         sb.query(`anime_cache?mal_id=in.(${list.slice(i * 150, i * 150 + 150).join(",")})&select=${SELECT}`).catch(() => [])));
       rows = parts.flat();
     }
-    const mineIds = new Set(Object.keys(statuses).map(Number));
-    return (rows || []).filter(r => source === "mine" || ((r.image_url || r.large_image) && !isTvShort(r) && (!isAdultAnime(r) || mineIds.has(r.mal_id))));
+    // Jamais de titre pour adultes dans une tierlist, même dans ma propre liste (règle : utils/adultContent.js)
+    return (rows || []).filter(r => !isAdultAnime(r) && (source === "mine" || ((r.image_url || r.large_image) && !isTvShort(r))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awards, source, year, mineFilter, me?.ratings, me?.statuses, me?.watched]);
 

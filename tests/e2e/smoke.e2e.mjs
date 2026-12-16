@@ -768,3 +768,195 @@ scenario("langue : premier lancement en anglais même avec un navigateur en fran
     assert.equal(await fr.page.evaluate(() => document.documentElement.lang), "fr", "le français choisi n'est pas écrasé par l'anglais par défaut");
   } finally { await fr.ctx.close(); }
 });
+
+// ─── 12. Contenu pour adultes (v.16.01) ──────────────────────────────────────────────────────────────�
+// RÈGLE : un titre pour adultes n'apparaît NULLE PART, sauf dans la recherche, sur sa fiche et dans un profil, et seulement si
+// Paramètres → Préférences → « Contenu pour adultes » n'est pas sur « Masqué » (réglage par défaut). « Flouté » : affiche floutée + pastille 18+.
+// Ici l'animé n° 12 est pour adultes ET le plus populaire / le mieux noté de la base, cité par un post et un sujet du forum, et dans la liste
+// d'alice : s'il peut apparaître quelque part par erreur, il apparaît. Un post et un sujet sur des animés tout public servent de témoins
+// (on vérifie que l'endroit montre bien le titre d'un animé cité, sinon « absent » ne prouverait rien).
+const ADULT_NAME = "Zorbulon Secret";
+const seedAdult = (db) => {
+  Object.assign(db.t.anime_cache.find((r) => r.mal_id === 12), {
+    title: ADULT_NAME, title_en: ADULT_NAME, rating: "Rx - Hentai", genres: [{ name: "Hentai" }],
+    popularity: 1, score: 9.99, scored_by: 5_000_000, members: 9_000_000,
+  });
+  db.t.posts[0].anime_title = ADULT_NAME;
+  db.t.posts.push({ id: 35, username: "bob", content: "Un avis sur un autre animé", likes: [], created_at: day(1), anime_id: 6, anime_title: "Anime 6", comment_count: 0 });
+  Object.assign(db.t.forum_threads[0], { anime_id: 12, anime_title: ADULT_NAME });
+  db.t.forum_threads.push({ id: 13, username: "bob", title: "Un sujet sur un animé tout public", body: "Quelques mots", tag: "discussion", likes: [], reply_count: 0, created_at: day(3), anime_id: 5, anime_title: "Anime 5" });
+  Object.assign(db.t.profiles.find((p) => p.username === "alice"), { watched: [1, 2, 3, 12], statuses: { 1: "completed", 3: "watchlist", 12: "completed" }, ratings: { 1: { score: 8, moods: ["epic"] }, 12: { score: 9, moods: ["epic"] } } });
+};
+const vis = (loc) => loc.locator("visible=true");            // les onglets restent montés (cachés) derrière celui qu'on regarde : seul ce qui est visible compte
+const coverOf = (page, name = ADULT_NAME) => vis(page.locator(`img[alt="${name}"]`)).first();
+const hasText = async (page, s) => (await page.locator("body").innerText()).includes(s);
+const absent = (page, name = ADULT_NAME) => until(async () => !(await hasText(page, name)), 8_000).then(async (ok) => { await new Promise((r) => setTimeout(r, 400)); return ok && !(await hasText(page, name)); });
+const filterOf = (loc) => loc.first().evaluate((el) => getComputedStyle(el).filter);
+const isBlurred = async (loc) => /blur\(/.test(await filterOf(loc));
+const searchFor = async (page, q) => {
+  const input = page.getByPlaceholder(/Titre d'animé/).first();
+  await input.fill(q);
+  await input.press("Enter");
+};
+const JIKAN_ADULT = "Jikan Adulte";
+/** Internet est coupé dans les tests : Jikan est simulé. Pour une recherche il répond avec UN titre adulte, quoi qu'on demande (comme une fuite côté Jikan) ; on note les requêtes. */
+async function stubJikan(ctx) {
+  const asked = [];
+  await ctx.route("https://api.jikan.moe/**", (route) => {
+    const u = new URL(route.request().url());
+    const search = u.pathname.endsWith("/anime") && u.searchParams.has("q");
+    if (search) asked.push(u.searchParams.get("sfw"));
+    const row = { mal_id: 9001, title: JIKAN_ADULT, title_english: JIKAN_ADULT, type: "OVA", year: 2020, score: 7.1, episodes: 2, rating: "Rx - Hentai", genres: [{ name: "Hentai" }], themes: [], images: { jpg: { image_url: svgDot("#aa3377"), large_image_url: svgDot("#aa3377") } } };
+    return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ data: search ? [row] : [], pagination: { last_visible_page: 1, has_next_page: false } }) });
+  });
+  return asked;
+}
+const heroOf = (page) => vis(modal(page).last().locator(`img[alt="${ADULT_NAME}"]`)).first();
+
+/** Ce que le titre pour adultes ne doit jamais faire, quel que soit le réglage : apparaître dans l'accueil, les grilles de la recherche, le fil. */
+async function assertNeverElsewhere(page) {
+  await tab(page, /Moodboard/).click();
+  await seen(page.getByText(/Trouve ton prochain anime selon ton humeur/));
+  assert.ok(await absent(page), "accueil");
+  await tab(page, /Search/).click();
+  assert.ok(await until(async () => (await page.locator("[data-quick-anime]").count()) >= 10, 15_000), "grilles de la recherche");
+  assert.ok(await absent(page), "grilles « populaires » / « du moment » de la recherche (il est pourtant le plus populaire de la base)");
+  await tab(page, /Feed/).click();
+  await seen(page.getByText(/Je viens de finir Anime 12/));
+  await seen(page.getByText("Anime 6", { exact: true }));   // témoin : un animé tout public cité par un post est bien montré
+  assert.ok(await absent(page), "fil : le post qui cite le titre adulte ne le nomme pas (son texte reste)");
+}
+
+scenario("adultes : par défaut (« Masqué »), le titre n'apparaît nulle part (recherche, fil, fiche) ; une case « 18+ » le remplace dans le profil",
+  { seed: seedAdult }, async ({ page, ctx, url }) => {
+    const asked = await stubJikan(ctx);
+    await ready(page);
+    await assertNeverElsewhere(page);
+    // recherche : introuvable, même en tapant son nom exact ; Jikan est prié d'écarter les titres adultes, et s'il en laisse passer un, l'appli le retire
+    await tab(page, /Search/).click();
+    await searchFor(page, "Zorbulon");
+    await seen(page.getByText("Aucun résultat"), 20_000);
+    assert.ok(await absent(page), "recherche par son nom : aucun résultat, aucune suggestion");
+    assert.ok(await absent(page, JIKAN_ADULT), "recherche : le titre adulte renvoyé par Jikan est retiré");
+    assert.ok(asked.length >= 1 && asked.every((v) => v === "true"), `Jikan reçoit sfw=true (${JSON.stringify(asked)})`);
+    // profil : une case « 18+ » garde sa place dans la liste, ni titre ni affiche
+    await tab(page, /Profil/).click();
+    await seen(vis(page.locator("[data-adult-locked]")), 20_000);
+    assert.ok(await absent(page), "profil : pas de titre");
+    assert.equal(await vis(page.locator('[data-quick-anime="12"]')).count(), 0, "profil : pas d'affiche cliquable");
+    // fiche (lien direct) : message « contenu masqué »
+    await page.goto(url + "/anime/12");
+    await seen(page.locator("[data-adult-hidden]"), 30_000);
+    assert.ok(await absent(page), "fiche : ni titre ni affiche");
+    assert.equal(await crashes(page), 0);
+  });
+
+scenario("adultes : « Flouté » : affiche floutée et pastille 18+ dans la recherche, le profil et la fiche (bouton pour la dévoiler) ; toujours rien ailleurs",
+  { seed: seedAdult, adult: "blur" }, async ({ page, ctx, url }) => {
+    const asked = await stubJikan(ctx);
+    await ready(page);
+    await assertNeverElsewhere(page);
+    await tab(page, /Search/).click();
+    await searchFor(page, "Zorbulon");
+    const cover = coverOf(page);
+    await seen(cover, 20_000);
+    assert.ok(await isBlurred(cover), "recherche : affiche floutée");
+    await seen(coverOf(page, JIKAN_ADULT), 20_000);
+    assert.ok(await isBlurred(coverOf(page, JIKAN_ADULT)), "recherche : celle d'un titre renvoyé par Jikan aussi");
+    assert.ok((await vis(page.locator("[data-adult-badge]")).count()) >= 2, "recherche : une pastille 18+ par titre");
+    assert.ok(asked.length >= 1 && asked.every((v) => v === "false"), `Jikan n'est plus prié d'écarter les titres adultes (${JSON.stringify(asked)})`);
+    assert.equal(await vis(page.locator('[data-quick-anime="12"]')).count(), 0, "recherche : pas de carte rapide sur un titre flouté");
+    // profil
+    await tab(page, /Profil/).click();
+    await seen(coverOf(page), 20_000);
+    assert.ok(await isBlurred(coverOf(page)), "profil : affiche floutée");
+    assert.ok((await vis(page.locator("[data-adult-badge]")).count()) >= 1, "profil : pastille 18+");
+    assert.equal(await page.locator("[data-adult-locked]").count(), 0, "profil : plus de case « 18+ »");
+    // fiche : floutée, un bouton la dévoile puis la re-floute
+    await page.goto(url + "/anime/12");
+    const reveal = page.locator("[data-adult-reveal]");
+    await seen(reveal, 30_000);
+    await seen(heroOf(page), 15_000);
+    assert.ok(await until(async () => isBlurred(heroOf(page))), "fiche : affiche floutée");
+    await reveal.click();
+    assert.ok(await until(async () => !(await isBlurred(heroOf(page)))), "fiche : le bouton dévoile l'affiche");
+    await reveal.click();
+    assert.ok(await until(async () => isBlurred(heroOf(page))), "fiche : re-clic : floutée de nouveau");
+    assert.equal(await page.locator("[data-adult-hidden]").count(), 0);
+    assert.equal(await crashes(page), 0);
+  });
+
+scenario("adultes : « Affiché » : normal dans la recherche, le profil et la fiche, mais toujours rien dans l'accueil, les grilles et le fil",
+  { seed: seedAdult, adult: "show" }, async ({ page, ctx, url }) => {
+    await stubJikan(ctx);
+    await ready(page);
+    await assertNeverElsewhere(page);
+    await tab(page, /Search/).click();
+    await searchFor(page, "Zorbulon");
+    const cover = coverOf(page);
+    await seen(cover, 20_000);
+    assert.ok(!(await isBlurred(cover)), "recherche : affiche nette");
+    await seen(coverOf(page, JIKAN_ADULT), 20_000);
+    assert.ok(!(await isBlurred(coverOf(page, JIKAN_ADULT))), "recherche : celle d'un titre renvoyé par Jikan aussi");
+    assert.equal(await page.locator("[data-adult-badge]").count(), 0, "recherche : pas de pastille");
+    assert.ok((await vis(page.locator('[data-quick-anime="12"]')).count()) >= 1, "recherche : carte rapide disponible comme pour les autres");
+    // profil
+    await tab(page, /Profil/).click();
+    await seen(vis(page.locator('[data-quick-anime="12"]')), 20_000);
+    assert.ok(!(await isBlurred(coverOf(page))), "profil : affiche nette");
+    assert.equal(await page.locator("[data-adult-locked]").count(), 0);
+    // fiche
+    await page.goto(url + "/anime/12");
+    await seen(heroOf(page), 30_000);
+    assert.ok(!(await isBlurred(heroOf(page))), "fiche : affiche nette");
+    assert.equal(await page.locator("[data-adult-reveal]").count(), 0, "fiche : pas de bouton, rien n'est flouté");
+    assert.equal(await page.locator("[data-adult-hidden]").count(), 0);
+    assert.equal(await crashes(page), 0);
+  });
+
+scenario("adultes : Paramètres → Préférences : trois choix, « Masqué » d'office, le choix est enregistré, suivi aussitôt et gardé après rechargement",
+  { seed: seedAdult }, async ({ page, ctx }) => {
+    await stubJikan(ctx);
+    await ready(page);
+    await page.getByRole("button", { name: "Paramètres" }).first().click();
+    const radio = (id) => page.locator(`[data-adult-mode="${id}"]`);
+    await seen(radio("hide"), 20_000);
+    assert.equal(await radio("hide").getAttribute("aria-checked"), "true", "« Masqué » est le réglage de départ");
+    assert.equal(await radio("blur").getAttribute("aria-checked"), "false");
+    assert.equal(await radio("show").getAttribute("aria-checked"), "false");
+    assert.equal(await page.evaluate(() => localStorage.getItem("animood_adult")), null, "rien d'enregistré tant qu'on n'a pas choisi");
+    await radio("blur").click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("animood_adult")), "blur", "le choix est enregistré dans l'appareil");
+    assert.equal(await radio("blur").getAttribute("aria-checked"), "true");
+    assert.equal(await radio("hide").getAttribute("aria-checked"), "false");
+    // suivi aussitôt, sans recharger : la recherche montre maintenant le titre (flouté)
+    await page.keyboard.press("Escape");
+    await tab(page, /Search/).click();
+    await searchFor(page, "Zorbulon");
+    await seen(coverOf(page), 20_000);
+    assert.ok((await vis(page.locator("[data-adult-badge]")).count()) >= 1, "réglage pris en compte sans recharger");
+    // gardé après rechargement
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await ready(page);
+    await page.getByRole("button", { name: "Paramètres" }).first().click();
+    await seen(radio("blur"), 20_000);
+    assert.equal(await radio("blur").getAttribute("aria-checked"), "true", "toujours « Flouté » après rechargement");
+    await radio("hide").click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("animood_adult")), "hide");
+  });
+
+// Appli de bureau : le fil a une colonne « Animés dont on parle », et le forum un explorateur qui montre l'animé cité par chaque sujet
+scenario("adultes : appli de bureau, ni la colonne « Animés dont on parle », ni le fil, ni l'explorateur du forum ne nomment un animé pour adultes cité par un post ou un sujet",
+  { seed: seedAdult, adult: "show", desktop: true }, async ({ page }) => {
+    await ready(page);
+    await tab(page, /Feed/).click();
+    await seen(page.getByText(/Je viens de finir Anime 12/));
+    await seen(page.getByText("Anime 6", { exact: true }));                  // témoin : un animé tout public cité est bien montré (post + colonne)
+    assert.ok(await absent(page), "fil : ni dans les posts ni dans « Animés dont on parle » (réglage « Affiché » : la règle ne vaut que pour la recherche et le profil)");
+    await tab(page, /Forum/).click();
+    await page.getByLabel("Inclure les discussions d'animés").check();      // (les sujets liés à un animé sont écartés d'office de la liste)
+    await seen(page.getByText(/Vos animés préférés de la saison/));
+    await seen(page.getByText(/🎬\s*Anime 5/));                              // témoin : l'explorateur montre bien l'animé cité d'un sujet tout public
+    assert.ok(await absent(page), "forum : le sujet qui cite le titre adulte ne le nomme pas");
+    assert.equal(await crashes(page), 0);
+  });

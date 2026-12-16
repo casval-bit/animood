@@ -15,6 +15,7 @@ import { useGuestT } from "../hooks/useGuestT.js";
 import { Modal } from "../components/Modal.jsx";
 import { ShareButton } from "../components/ShareButton.jsx";
 import { linkPath } from "../utils/shareLinks.js";
+import { useAdultId, useAdultIdSet } from "../utils/adultIds.js";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function timeAgo(ts, lang) {
   const t = FEED_I18N[lang] || FEED_I18N.fr;
@@ -522,6 +523,7 @@ function PostCard({ post, myUsername, profileCache, onDelete, onOpenUser, onLoad
   const [revealed, setRevealed] = useState(!post.spoiler);
   const [commentCount, setCommentCount] = useState(post.comment_count||0);
   const { guest } = useApp();
+  const adultAnime = useAdultId(post.anime_id);   // le post cite un animé pour adultes : ni son titre ni son affiche (utils/adultIds.js)
 
   // Re-sync when likes change from elsewhere (e.g. liked from "Mes Posts" in Profile)
   useEffect(() => {
@@ -576,7 +578,7 @@ function PostCard({ post, myUsername, profileCache, onDelete, onOpenUser, onLoad
             <span style={{fontSize:10,color:"var(--text-4)"}}>{timeAgo(post.created_at, lang)}</span>
             {post.spoiler && <span style={{fontSize:9,fontWeight:700,color:"#ef4444",background:"rgba(239,68,68,0.1)",borderRadius:4,padding:"1px 5px"}}>{t.spoilerTag}</span>}
           </div>
-          {post.anime_title && (
+          {post.anime_title && !adultAnime && (
             <div style={{display:"flex",alignItems:"center",gap:5,marginTop:2}}>
               {post.anime_image && <img loading="lazy" decoding="async" src={post.anime_image} alt="" style={{width:16,height:22,objectFit:"cover",borderRadius:2}} onError={e=>{e.target.style.display="none";}}/>}
               <span style={{fontSize:10,color:"rgb(var(--ac-818cf8))",fontWeight:600}}>{post.anime_title}</span>
@@ -634,7 +636,7 @@ function PostCard({ post, myUsername, profileCache, onDelete, onOpenUser, onLoad
           <span>{t.comments}{commentCount > 0 ? ` (${commentCount})` : ""}</span>
           <span style={{fontSize:10}}>{showComments?"▲":"▼"}</span>
         </button>
-        {post.id && <ShareButton path={linkPath.post(post.id)} title={post.anime_title || undefined} style={{marginLeft:"auto"}}/>}
+        {post.id && <ShareButton path={linkPath.post(post.id)} title={(!adultAnime && post.anime_title) || undefined} style={{marginLeft:"auto"}}/>}
       </div>
       {showComments && <CommentSection postId={post.id} myUsername={myUsername}
         profileCache={profileCache} onOpenUser={onOpenUser} onCommentAdded={handleCommentAdded} onLoadProfiles={onLoadProfiles}/>}
@@ -762,6 +764,7 @@ export function FeedView({ onOpenDetail, onOpenUser }) {
     ...(guest ? [] : [{ id:"following", label:t.channelFollowing, emoji:"👥" }]),
   ];
   const composer = guest ? <GuestSignInCard text={gt.writeText} className="mb-4" /> : <PostComposer onPost={handlePost}/>;
+  const adultAnimeIds = useAdultIdSet(feed.map(p => p.anime_id));   // animés pour adultes cités par les posts chargés : jamais dans « Animés dont on parle »
   const desktop = isDesktopApp();
   if(desktop) {
     const fr = lang !== "en";
@@ -772,7 +775,7 @@ export function FeedView({ onOpenDetail, onOpenUser }) {
     const animeMap = new Map();
     const userMap = new Map();
     feed.forEach(p => {
-      if(p.anime_id && p.anime_title) {
+      if(p.anime_id && p.anime_title && !adultAnimeIds.has(Number(p.anime_id))) {
         const e = animeMap.get(p.anime_id) || { id:p.anime_id, title:p.anime_title, image:p.anime_image, n:0 };
         e.n++; animeMap.set(p.anime_id, e);
       }

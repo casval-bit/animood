@@ -23,6 +23,8 @@ import { StreamingSettingsDesktop } from "../components/StreamingSettingsDesktop
 import { settingsCategories, normalizeSettingsCategory } from "../constants/settingsLayout.js";
 import { GuestSignInCard } from "../components/GuestGate.jsx";
 import { useGuestT } from "../hooks/useGuestT.js";
+import { ADULT_MODES } from "../utils/adultContent.js";
+import { useAdultMode, setAdultMode } from "../utils/adultMode.js";
 
 const LANG_OPTIONS = [
   { id: "fr", label: "Français", flag: "🇫🇷" },
@@ -102,6 +104,7 @@ export function SettingsView({ onClose, initialCategory = null }) {
   const gt = useGuestT();
   const { theme, setTheme, palette, setPalette } = useTheme();
   const { lang, setLang } = useLang();
+  const adultMode = useAdultMode();
   const { playSound, playAlert, alertsEnabled, setAlertsEnabled, alertVolume, setAlertVolume, soundEnabled, setSoundEnabled, volume, setVolume, pack, setPack, packs } = useSound();
   const t = SETTINGS_I18N[lang] || SETTINGS_I18N.fr;
   const fileRef   = useRef(null);
@@ -412,6 +415,25 @@ export function SettingsView({ onClose, initialCategory = null }) {
                   style={{ border: active ? "2px solid rgb(var(--ac-7c3aed))" : "2px solid transparent", background: active ? "rgba(var(--ac-7c3aed),0.1)" : "rgba(var(--fg-rgb),0.03)" }}>
                   <span className="text-xl">{opt.flag}</span>
                   <span className="text-xs font-bold text-slate-100">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section title={t.adultTitle}>
+          <div className="mb-3 text-[11px] text-slate-500">{t.adultHint}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t.adultTitle}>
+            {ADULT_MODES.map(id => {
+              const active = adultMode === id;
+              const name = { hide: t.adultHide, blur: t.adultBlur, show: t.adultShow }[id];
+              const desc = { hide: t.adultHideDesc, blur: t.adultBlurDesc, show: t.adultShowDesc }[id];
+              return (
+                <button key={id} role="radio" aria-checked={active} data-adult-mode={id} onClick={() => { playSound("click"); setAdultMode(id); }}
+                  className="flex flex-col items-center gap-1 rounded-xl p-3 text-center transition"
+                  style={{ border: active ? "2px solid rgb(var(--ac-7c3aed))" : "2px solid transparent", background: active ? "rgba(var(--ac-7c3aed),0.1)" : "rgba(var(--fg-rgb),0.03)" }}>
+                  <span className="text-xs font-bold text-slate-100">{name}</span>
+                  <span className="text-[10px] leading-snug text-slate-500">{desc}</span>
                 </button>
               );
             })}

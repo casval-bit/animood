@@ -85,7 +85,7 @@ export const INFO_MODAL_I18N = {
         },
         {
           q: "Pourquoi certains animés n'apparaissent pas ?",
-          a: "AniMood se concentre sur les animés avec un score MAL suffisant et un nombre minimum de votants. Les animés très récents ou peu connus peuvent ne pas apparaître. Les contenus adultes (rated Rx) et les hentai sont exclus des recommandations.",
+          a: "AniMood se concentre sur les animés avec un score MAL suffisant et un nombre minimum de votants. Les animés très récents ou peu connus peuvent ne pas apparaître. Les contenus adultes (rated Rx) et les hentai sont exclus des recommandations et masqués partout dans l'appli. Seules la recherche et les profils peuvent les montrer, et uniquement si tu changes le réglage « Contenu pour adultes » (Paramètres → Préférences) : il est sur « Masqué » par défaut, et tu peux aussi choisir « Flouté ».",
         },
         {
           q: "Comment fonctionne le calendrier saisonnier ?",
@@ -236,7 +236,7 @@ export const INFO_MODAL_I18N = {
         },
         {
           q: "Why don't some anime appear?",
-          a: "AniMood focuses on anime with a sufficient MAL score and a minimum number of voters. Very recent or obscure titles may not appear. Adult-rated content (Rx) and hentai are excluded from recommendations.",
+          a: "AniMood focuses on anime with a sufficient MAL score and a minimum number of voters. Very recent or obscure titles may not appear. Adult-rated content (Rx) and hentai are excluded from recommendations and hidden everywhere in the app. Only search and profiles can show them, and only if you change the \"Adult content\" setting (Settings → Preferences): it is on \"Hidden\" by default, and you can also pick \"Blurred\".",
         },
         {
           q: "How does the seasonal calendar work?",

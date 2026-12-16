@@ -31,6 +31,9 @@ import { ShareButton } from "./ShareButton.jsx";
 import { linkPath } from "../utils/shareLinks.js";
 import { BANNER_FALLBACK, PERSON_FALLBACK, VOICE_FALLBACK } from "../utils/posterImage.js";
 import { withHighlightToggled } from "../utils/quickActions.js";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode } from "../utils/adultMode.js";
+import { ADULT_I18N } from "../constants/adultI18n.js";
 
 const FALLBACK = BANNER_FALLBACK;     // images de remplacement dessinées dans l'appli (plus de service extérieur)
 
@@ -153,6 +156,8 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
   const { lang } = useLang();
   const { playSound } = useSound();
   const t = ANIME_DETAIL_I18N[lang] || ANIME_DETAIL_I18N.fr;
+  const adultMode = useAdultMode();
+  const [coverShown, setCoverShown] = useState(false);   // titre pour adultes flouté : l'affiche du bandeau est dévoilée par un bouton
   const [anime, setAnime]           = useState(null);
   const [staff, setStaff]           = useState([]);
   const [characters, setCharacters] = useState([]);
@@ -327,13 +332,38 @@ export function AnimeDetailModal({ malId, seedData, onClose, onOpenDetail, onOpe
     ? (friendScores.reduce((acc, v) => acc + parseFloat(v.score), 0) / friendScores.length).toFixed(1)
     : null;
 
+  // Titre pour adultes (règle : utils/adultContent.js) : la fiche suit le réglage comme la recherche et les profils
+  const adultTreat = adultTreatment(a, "search", adultMode);
+  const ta = ADULT_I18N[lang] || ADULT_I18N.en;
+  if(adultTreat === "hide") {
+    return (
+      <Modal onClose={onClose} maxWidth="max-w-md" url={linkPath.anime(malId)}>
+        {close => (
+          <div data-adult-hidden="" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+            <div className="text-4xl" aria-hidden="true">🔞</div>
+            <div className="text-base font-extrabold text-slate-100">{ta.hiddenTitle}</div>
+            <div className="text-xs leading-relaxed text-slate-400">{ta.hiddenText}</div>
+            <button onClick={close} className="mt-2 rounded-full border border-white/12 bg-white/7 px-5 py-2 text-xs font-bold text-slate-100 transition hover:bg-white/12">OK</button>
+          </div>
+        )}
+      </Modal>
+    );
+  }
+  const coverBlurred = adultTreat === "blur" && !coverShown;
+
   return (
     <>
       <Modal onClose={onClose} maxWidth={desktop ? "max-w-5xl" : "max-w-4xl"} url={linkPath.anime(malId)}>
         {close => (
           <>
             <div data-keep-bright="" className="relative h-64 w-full overflow-hidden rounded-t-3xl">{/* bandeau d'affiche : reste sombre en thème clair, ses textes restent clairs */}
-              <img src={img} alt={title} onError={e=>{e.target.src=FALLBACK;}} className="h-full w-full object-cover" />
+              <img src={img} alt={title} onError={e=>{e.target.src=FALLBACK;}} className={`h-full w-full object-cover transition duration-300 ${coverBlurred ? "scale-110 blur-2xl" : ""}`} />
+              {adultTreat === "blur" && (
+                <button data-adult-reveal="" onClick={() => setCoverShown(v => !v)}
+                  className="absolute bottom-3 left-4 z-10 rounded-full bg-rose-600/90 px-3 py-1 text-[10px] font-black text-white backdrop-blur hover:bg-rose-600">
+                  18+ · {coverBlurred ? ta.reveal : ta.hide}
+                </button>
+              )}
               <div className="absolute inset-0 bg-linear-to-t from-[rgb(var(--ac-0d0b18))] via-[rgb(var(--ac-0d0b18))]/30 to-transparent" />
               <div className="absolute right-4 top-4 flex items-center gap-2">
                 <ShareButton variant="icon" path={linkPath.anime(malId)} title={title} />

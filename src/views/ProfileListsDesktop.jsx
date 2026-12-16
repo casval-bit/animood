@@ -6,12 +6,16 @@ import { HudCard, HudTitle } from "./profileHud.jsx";
 import { useHudCss } from "./hudCss.js";
 import { withAlpha } from "../utils/withAlpha.js";
 import { thumbUrl } from "../utils/posterImage.js";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode } from "../utils/adultMode.js";
+import { AdultLockedTile } from "../components/AdultCover.jsx";
 
 // vignettes de 54 × 78 px : le format moyen suffit (voir utils/posterImage.js)
 const posterOf = thumbUrl;
 
 // Éventail d'affiches qui se chevauchent
 function Fan({ ids, animeCache, color }) {
+  const adultMode = useAdultMode();       // titre pour adultes : case « 18+ », affiche floutée ou normale selon le réglage (utils/adultContent.js)
   const shown = ids.slice(0, 5);
   if (!shown.length) {
     return <div style={{ width: 54, height: 78, borderRadius: 8, border: "2px dashed rgba(var(--ac-8b5cf6),0.25)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, color: "rgba(var(--ac-a78bfa),0.4)" }}>＋</div>;
@@ -20,6 +24,7 @@ function Fan({ ids, animeCache, color }) {
     <div style={{ display: "flex", alignItems: "center", paddingLeft: 6 }}>
       {shown.map((id, i) => {
         const img = posterOf(animeCache[id]);
+        const treatment = adultTreatment(animeCache[id], "profile", adultMode);
         return (
           <div key={id} style={{
             width: 54, height: 78, borderRadius: 8, overflow: "hidden", flexShrink: 0, marginLeft: i ? -22 : 0,
@@ -27,7 +32,9 @@ function Fan({ ids, animeCache, color }) {
             zIndex: shown.length - i, background: "rgba(var(--ac-8b5cf6),0.12)",
             border: "1px solid rgba(255,255,255,.14)", boxShadow: `0 6px 14px rgba(0,0,0,.45), 0 0 14px ${withAlpha(color, "22")}`,
           }}>
-            {img && <img loading="lazy" decoding="async" src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+            {treatment === "hide"
+              ? <AdultLockedTile className="h-full w-full" style={{ borderRadius: 0, border: 0 }} />
+              : img && <img loading="lazy" decoding="async" src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", ...(treatment === "blur" ? { filter: "blur(5px)", transform: "scale(1.15)" } : null) }} />}
           </div>
         );
       })}

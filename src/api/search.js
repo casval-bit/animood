@@ -5,10 +5,11 @@ import { studioBlurb } from "./studios.js";
 import { searchArtists } from "./animethemes.js";
 
 // Jikan orders by score; re-rank so exact / prefix title matches come first.
-export async function searchAnime(query, typeFilter) {
-  const params = { q:query, limit:24, order_by:"score", sort:"desc", sfw:false };
+// `adult` : garder les titres pour adultes (réglage « Contenu pour adultes » pas sur « Masqué ») ; sinon aucun, ni chez nous ni chez Jikan
+export async function searchAnime(query, typeFilter, { adult = false } = {}) {
+  const params = { q:query, limit:24, order_by:"score", sort:"desc", sfw:!adult };
   if(typeFilter !== "all") params.type = typeFilter;
-  const res = await jikan.searchAnime(params);
+  const res = await jikan.searchAnime(params, { adult });
   const tLow = query.toLowerCase();
   const rank = (ti, en) => (ti===tLow||en===tLow)?3:(ti.startsWith(tLow)||en.startsWith(tLow))?2:(ti.includes(tLow)||en.includes(tLow))?1:0;
   return [...(res.data||[])].sort((a,b) =>

@@ -25,6 +25,8 @@ import { COMMON_I18N } from "../constants/commonI18n.js";
 import { COMPAT_I18N } from "../constants/compatI18n.js";
 import { linkPath } from "../utils/shareLinks.js";
 import { ShareButton } from "../components/ShareButton.jsx";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode } from "../utils/adultMode.js";
 
 const getTabs = (t) => [
   {id:"profile", label:t.tabProfile},
@@ -54,6 +56,7 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
   const [followingCount, setFollowingCount] = useState(0);
   const [isFriend, setIsFriend] = useState(false);
   const [followListMode, setFollowListMode] = useState(null); // "followers" | "following" | null
+  const adultMode = useAdultMode();
   const [animeCache, setAnimeCache]   = useState({});
   const [showChat, setShowChat]       = useState(false);
   const [moodAvg, setMoodAvg]         = useState(null);
@@ -411,13 +414,15 @@ export function UserProfileModal({ username, onClose, onOpenDetail, onOpenUser }
                   const status=(profile.statuses||{})[id]||"completed";
                   const sc=STATUS_COLORS[status]||STATUS_COLORS.completed;
                   const a=getAnime(id); const r=profile.ratings?.[id];
+                  const adultTreat=adultTreatment(a,"profile",adultMode);   // titre pour adultes : masqué (ligne absente), flouté ou normal
+                  if(adultTreat==="hide") return null;
                   const img=a?.images?.jpg?.image_url||a?.images?.jpg?.large_image_url;
                   return (
                     <button key={id} onClick={()=>onOpenDetail(a)}
                       className="flex gap-3 overflow-hidden rounded-xl text-left"
                       style={{border:`1px solid ${sc.border}`,background:sc.bg}}>
                       <div className="relative h-16 w-11 shrink-0 bg-black/20">
-                        {img&&<img loading="lazy" decoding="async" src={img} alt={a.title} className="h-full w-full object-cover" onError={e=>{e.target.style.display="none";}}/>}
+                        {img&&<img loading="lazy" decoding="async" src={img} alt={a.title} className={`h-full w-full object-cover ${adultTreat==="blur"?"blur-md scale-110":""}`} onError={e=>{e.target.style.display="none";}}/>}
                         <div className="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full" style={{background:sc.dot}}/>
                       </div>
                       <div className="flex flex-1 flex-col justify-between py-2 pr-3">

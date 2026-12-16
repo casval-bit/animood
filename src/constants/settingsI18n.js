@@ -26,6 +26,11 @@ export const SETTINGS_I18N = {
     paletteDefaultHint: "Par défaut",
 
     language: "🌐 Langue",
+    adultTitle: "🔞 Contenu pour adultes",
+    adultHint: "Les titres pour adultes (hentai) ne s'affichent nulle part dans AniMood, sauf dans la recherche et dans les profils, et seulement si tu changes ce réglage. Il est enregistré sur cet appareil.",
+    adultHide: "Masqué", adultHideDesc: "Aucun titre pour adultes, nulle part (par défaut).",
+    adultBlur: "Flouté", adultBlurDesc: "Recherche et profils : affiche floutée, visible en la survolant.",
+    adultShow: "Affiché", adultShowDesc: "Recherche et profils : affichage normal.",
 
     avatar: "🖼 Avatar",
     avatarUpload: "📁 Uploader une image",
@@ -166,6 +171,11 @@ export const SETTINGS_I18N = {
     paletteDefaultHint: "Default",
 
     language: "🌐 Language",
+    adultTitle: "🔞 Adult content",
+    adultHint: "Adult titles (hentai) are not shown anywhere in AniMood, except in search and in profiles, and only if you change this setting. It is saved on this device.",
+    adultHide: "Hidden", adultHideDesc: "No adult titles anywhere (default).",
+    adultBlur: "Blurred", adultBlurDesc: "Search and profiles: blurred cover, shown when you hover it.",
+    adultShow: "Shown", adultShowDesc: "Search and profiles: shown normally.",
 
     avatar: "🖼 Avatar",
     avatarUpload: "📁 Upload an image",

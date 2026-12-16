@@ -21,6 +21,8 @@ import { SEARCH_I18N } from "../constants/searchI18n.js";
 import { fetchHotAnime } from "../api/communityActivity.js";
 import { isDesktopApp } from "../utils/streamingLinks.js";
 import { POSTER_FALLBACK } from "../utils/posterImage.js";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode, adultKept } from "../utils/adultMode.js";
 
 const FALLBACK = POSTER_FALLBACK;     // fausse affiche dessinée dans l'appli (plus de service extérieur)
 
@@ -63,6 +65,7 @@ const searchTabFor = (tab) => tab === "season" ? "anime" : tab;
 export function SearchView({ onOpenDetail, onOpenUser }) {
   const { me, myUsername, blockedUsers, guest } = useApp();
   const { lang } = useLang();
+  const adultMode = useAdultMode();
   const t = SEARCH_I18N[lang] || SEARCH_I18N.fr;
   // Invité : pas d'onglet Membres (les profils ne sont lisibles qu'avec un compte)
   const TABS = getTabs(t).filter(tb => !guest || tb.id !== "members");
@@ -211,7 +214,7 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
     setQuery(trimmed); setSubmitted(true); setLoading(true); setError(null); setShowSuggestions(false); setResults([]);
     try {
       let rows = [];
-      if(searchTab === "anime")        rows = await searchAnime(trimmed, type);
+      if(searchTab === "anime")        rows = await searchAnime(trimmed, type, { adult: adultKept() });
       else if(searchTab === "studio")  rows = await searchStudios(trimmed, lang);
       else if(searchTab === "artist")  rows = await searchArtists(trimmed, 24);
       else if(searchTab === "members") rows = await searchMembers(trimmed, blockedUsers);
@@ -261,7 +264,7 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
     if(debounceRef.current) clearTimeout(debounceRef.current);
     if(!val.trim()) { setSuggestions([]); setShowSuggestions(false); return; }
     debounceRef.current = setTimeout(async () => {
-      const rows = await fetchTitleSuggestions(val, 10);
+      const rows = await fetchTitleSuggestions(val, 10, { adult: adultKept() });
       setSuggestions(rows);
       setShowSuggestions(true);
     }, 220);
@@ -321,7 +324,7 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
                 onClick={() => selectSuggestion(row)}
                 onMouseEnter={() => setActiveSuggestion(i)}
                 className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${i===activeSuggestion ? "bg-white/10" : "hover:bg-white/5"}`}>
-                <img src={row.image_url || row.large_image || FALLBACK} alt="" onError={e=>{e.target.src=FALLBACK;}} className="h-12 w-9 shrink-0 rounded-md object-cover" />
+                <img src={row.image_url || row.large_image || FALLBACK} alt="" onError={e=>{e.target.src=FALLBACK;}} className={`h-12 w-9 shrink-0 rounded-md object-cover ${adultTreatment(row, "search", adultMode) === "blur" ? "blur-md" : ""}`} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-bold text-slate-100">{row.title_en || row.title}</div>
                   <div className="truncate text-[10px] text-slate-500">
@@ -448,7 +451,7 @@ export function SearchView({ onOpenDetail, onOpenUser }) {
           {!loading && tab === "anime" && results.length > 0 && (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {results.map((a, i) => (
-                <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" priority={i < 4} />
+                <AnimeCard key={a.mal_id} anime={a} onClick={onOpenDetail} statusDot={statusDot(a.mal_id)} moodPts={ptsStore[a.mal_id]} quickAction="watchlist" priority={i < 4} surface="search" />
               ))}
             </div>
           )}

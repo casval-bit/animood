@@ -39,7 +39,9 @@ function matchOp(val, spec) {
   let neg = false;
   if (spec.startsWith("not.")) { neg = true; spec = spec.slice(4); }
   const dot = spec.indexOf(".");
-  const op = spec.slice(0, dot), arg = spec.slice(dot + 1);
+  const op = spec.slice(0, dot);
+  let arg = spec.slice(dot + 1);
+  if (/^".*"$/.test(arg)) arg = arg.slice(1, -1);   // PostgREST : une valeur entre guillemets (title.ilike."*x*") se compare sans les guillemets
   let r;
   switch (op) {
     case "eq": r = looseEq(val, arg); break;

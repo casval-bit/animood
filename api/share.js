@@ -7,6 +7,9 @@
 // une image propres au contenu partagé. Le navigateur, lui, charge l'appli comme d'habitude et ouvre le bon contenu
 // (voir src/utils/shareLinks.js).
 // En cas de souci (contenu introuvable, Supabase injoignable), la page part avec l'aperçu par défaut du site.
+// Un titre pour adultes n'a jamais d'aperçu à lui (ni affiche, ni résumé, ni titre) : le lien montre l'aperçu par défaut du site.
+
+import { isAdultAnime } from "../src/utils/adultContent.js";
 
 // Clé publique (la même que dans src/api/supabase.js, déjà visible dans le code du site) : lecture seule,
 // limitée par la sécurité par ligne (supabase/security_rls_4_guest_read.sql).
@@ -72,10 +75,10 @@ async function buildMeta(type, id) {
     const n = parseInt(id, 10);
     if(!n) return null;
     const [a, pts] = await Promise.all([
-      db(`anime_cache?mal_id=eq.${n}&select=title,title_en,synopsis,score,year,episodes,type,large_image,image_url,genres`),
+      db(`anime_cache?mal_id=eq.${n}&select=title,title_en,title_jp,synopsis,score,year,episodes,type,large_image,image_url,genres,themes,rating`),
       db(`mood_pts_v4?mal_id=eq.${n}`),
     ]);
-    if(!a) return null;
+    if(!a || isAdultAnime(a)) return null;
     const topMoods = pts
       ? Object.entries(MOODS).map(([k, label]) => [label, pts[k] || 0]).filter(([, v]) => v > 0)
           .sort((x, y) => y[1] - x[1]).slice(0, 2).map(([label]) => label)

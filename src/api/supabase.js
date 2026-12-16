@@ -1,5 +1,6 @@
 // ─── SUPABASE CLIENT (SDK officiel) ──────────────────────────────────────────
 import { createClient } from "@supabase/supabase-js";
+import { isAnimeCacheRead, withAdultColumns, dropAdult } from "../utils/adultContent.js";
 
 export const SUPABASE_URL  = import.meta.env.VITE_SUPABASE_URL  || "https://pjkvhhxwjzpmxmhdhwcp.supabase.co";
 export const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqa3ZoaHh3anpwbXhtaGRod2NwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NDA5ODgsImV4cCI6MjA5NjAxNjk4OH0.fj3pEDLYZqHmugfWfJvVX008He7lwUDx6-avmqJl8kI";
@@ -93,12 +94,16 @@ export const sb = {
     };
   },
 
-  async query(path, opts={}) {
+  // `adult: true` (recherche, profil, fiche d'un animé) garde les titres pour adultes dans une lecture de anime_cache ; sans cela ils en sont
+  // retirés ici, pour tous les écrans (règle et raisons : utils/adultContent.js). Les autres options sont celles de fetch().
+  async query(path, { adult = false, ...opts } = {}) {
     await freshToken();
+    const guarded = !adult && isAnimeCacheRead(path, opts);
+    const url = guarded ? withAdultColumns(path) : path;
     const send = () => {
       // l'en-tête Authorization est toujours recalculé (l'appelant a pu le copier avant un renouvellement du jeton)
       const headers = { ...(opts.headers || this.headers), "Authorization": `Bearer ${accessToken || SUPABASE_ANON}` };
-      return fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers });
+      return fetch(`${SUPABASE_URL}/rest/v1/${url}`, { ...opts, headers });
     };
     let r = await send();
     if(r.status === 401 && accessToken) { // jeton refusé (expiré) : on le renouvelle une fois
@@ -109,7 +114,8 @@ export const sb = {
     if(r.status === 204 || r.headers.get("content-length") === "0") return null;
     const text = await r.text();
     if(!text) return null;
-    return JSON.parse(text);
+    const data = JSON.parse(text);
+    return guarded ? dropAdult(data) : data;
   },
 
   async getProfile(username) {
@@ -335,7 +341,8 @@ export const sb = {
   },
 
   async getAnimeFromCache(mal_id) {
-    const rows = await this.query(`anime_cache?mal_id=eq.${mal_id}&limit=1`);
+    // Une fiche se lit toujours : c'est l'écran qui décide quoi en montrer (masquée, floutée ou normale selon le réglage)
+    const rows = await this.query(`anime_cache?mal_id=eq.${mal_id}&limit=1`, { adult: true });
     return rows?.[0] || null;
   },
   async searchAnimeCache(q, limit=24) {

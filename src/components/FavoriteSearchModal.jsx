@@ -5,6 +5,8 @@ import { jikan } from "../api/jikan.js";
 import { Spinner } from "./Spinner.jsx";
 import { Modal } from "./Modal.jsx";
 import { POSTER_FALLBACK } from "../utils/posterImage.js";
+import { adultTreatment } from "../utils/adultContent.js";
+import { useAdultMode, adultKept } from "../utils/adultMode.js";
 import { isDesktopApp } from "../utils/streamingLinks.js";
 import { DesktopAnimeSearchModal } from "./DesktopAnimeSearch.jsx";
 
@@ -17,6 +19,7 @@ export function FavoriteSearchModal(props) {
 
 function WebFavoriteSearchModal({ onSelect, onClose }) {
   const { lang } = useLang();
+  const adultMode = useAdultMode();
   const t = FAVORITE_SEARCH_I18N[lang] || FAVORITE_SEARCH_I18N.fr;
   const [q, setQ]             = useState("");
   const [results, setResults] = useState([]);
@@ -28,7 +31,7 @@ function WebFavoriteSearchModal({ onSelect, onClose }) {
     setQ(val);
     if(!val.trim()) { setResults([]); return; }
     setLoading(true);
-    try { const d = await jikan.searchAnime({ q: val, limit: 8, order_by:"score", sort:"desc" }); setResults(d.data||[]); }
+    try { const d = await jikan.searchAnime({ q: val, limit: 8, order_by:"score", sort:"desc" }, { adult: adultKept() }); setResults(d.data||[]); }
     catch { /* ignore */ }
     setLoading(false);
   };
@@ -44,10 +47,10 @@ function WebFavoriteSearchModal({ onSelect, onClose }) {
         </div>
         {loading && <Spinner small />}
         <div className="flex flex-col gap-2">
-          {results.map(a => (
+          {results.filter(a => adultTreatment(a, "search", adultMode) !== "hide").map(a => (
             <button key={a.mal_id} onClick={() => onSelect(a)}
               className="flex items-center gap-2.5 overflow-hidden rounded-xl border border-white/7 bg-white/4 text-left transition hover:bg-white/8">
-              <img src={a.images?.jpg?.image_url || FALLBACK} alt={a.title} onError={e=>{e.target.src=FALLBACK;}} className="h-15.5 w-11 shrink-0 object-cover" />
+              <img src={a.images?.jpg?.image_url || FALLBACK} alt={a.title} onError={e=>{e.target.src=FALLBACK;}} className={`h-15.5 w-11 shrink-0 object-cover ${adultTreatment(a, "search", adultMode) === "blur" ? "blur-md" : ""}`} />
               <div className="flex-1 py-1.5 pr-2.5">
                 <div className="text-xs font-bold leading-tight text-slate-100">{a.title}</div>
                 <div className="mt-0.5 text-[10px] text-slate-500">{a.year || "?"} · {a.type}{a.score ? ` · ★${a.score}` : ""}</div>
