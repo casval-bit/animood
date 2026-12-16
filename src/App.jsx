@@ -797,7 +797,7 @@ function DownloadPage({ onClose }) {
 
 function LegalPage({ type, onClose }) {
   const sections = type === "privacy" ? [
-    {h:"Données collectées",p:"Nom d'utilisateur, avatar, liste des animés vus, notes et votes de moods. Aucune donnée bancaire ou sensible n'est collectée."},
+    {h:"Données collectées",p:"Nom d'utilisateur, avatar, liste des animés vus, notes et votes de moods. Aucune donnée bancaire ou sensible n'est collectée. Les visites sont comptées de façon anonyme, sans cookie (pages vues, pays, type d'appareil, site de provenance)."},
     {h:"Utilisation des données",p:"Tes données sont utilisées uniquement pour personnaliser tes recommandations et afficher ton profil public."},
     {h:"Stockage",p:"Les données sont stockées sur Supabase (EU). Tu peux demander la suppression de ton compte à tout moment via la page Contact."},
     {h:"Cookies",p:"AniMood utilise uniquement les cookies nécessaires à l'authentification. Aucun cookie publicitaire."},
