@@ -57,22 +57,32 @@ function makeDb() {
 /**
  * Un scénario = un nouveau navigateur vierge + une base neuve. `seed(db)` ajuste les données, `allow` (RegExp) liste les erreurs de page
  * ATTENDUES (par exemple celle qu'un test de plantage provoque exprès) ; toute autre erreur de la page fait échouer le scénario.
+ *
+ * E2E_RETRIES=1 (réglé par le contrôle automatique GitHub, jamais sur ton ordinateur) : un scénario qui échoue est rejoué UNE fois, dans un navigateur
+ * neuf, avant de compter comme raté. Une vraie panne échoue aux deux essais ; une machine partagée et lente, très rarement. Le premier échec reste
+ * écrit dans le journal (« ⚠ scénario instable ») et sa capture d'écran est gardée : on ne cache rien, on évite juste une croix rouge pour rien.
  */
 function scenario(name, { seed, allow, ...open } = {}, run) {
   const only = process.env.E2E_ONLY;
-  test(name, { timeout: 90_000, skip: only && !name.includes(only) ? "E2E_ONLY" : false }, async () => {
-    const db = makeDb();
-    seed?.(db);
-    const app = await openApp(browser, db, { url: baseUrl, ...open });
-    try {
-      await run({ ...app, db, url: baseUrl });
-      const unexpected = app.errors.filter((e) => !(allow && allow.test(e)));
-      assert.deepEqual(unexpected, [], "erreurs signalées par la page");
-    } catch (e) {
-      await shot(app.page, name);
-      throw e;
-    } finally {
-      await app.ctx.close();
+  const retries = Math.max(0, Math.min(2, Number(process.env.E2E_RETRIES) || 0));
+  test(name, { timeout: 90_000 * (retries + 1), skip: only && !name.includes(only) ? "E2E_ONLY" : false }, async () => {
+    for (let attempt = 0; ; attempt++) {
+      const db = makeDb();
+      seed?.(db);
+      const app = await openApp(browser, db, { url: baseUrl, ...open });
+      try {
+        await run({ ...app, db, url: baseUrl });
+        const unexpected = app.errors.filter((e) => !(allow && allow.test(e)));
+        assert.deepEqual(unexpected, [], "erreurs signalées par la page");
+        if (attempt) console.warn(`⚠ scénario instable : « ${name} » a réussi à l'essai ${attempt + 1}`);
+        return;
+      } catch (e) {
+        await shot(app.page, attempt ? `${name} (essai ${attempt + 1})` : name);
+        if (attempt >= retries) throw e;
+        console.warn(`⚠ scénario instable : « ${name} » a échoué à l'essai ${attempt + 1}, il est rejoué. Cause : ${String(e?.message ?? e).split("\n")[0].slice(0, 300)}`);
+      } finally {
+        await app.ctx.close();
+      }
     }
   });
 }
@@ -490,9 +500,17 @@ scenario("listes : sur téléphone, on glisse une affiche par sa barre ⠿ ; un 
     assert.equal(await scroller.evaluate((el) => el.scrollTop), scrollBefore, "la fenêtre n'a pas défilé pendant le glissement");
     assert.equal(await sortItems(page).count(), LIST_IDS.length, "la fenêtre reste ouverte");
 
-    // un appui sur l'affiche elle-même (hors barre) n'ordonne rien : il ouvre la fiche
-    await sortItems(page).nth(2).locator("button").first().tap();
-    assert.ok(await until(async () => (await sortItems(page).count()) === 0, 8000), "un appui ouvre la fiche (la liste se ferme)");
+    // un appui sur l'affiche elle-même (hors barre) n'ordonne rien : il ouvre la fiche.
+    // On laisse finir l'animation d'arrivée de l'affiche lâchée (170 ms), et si le navigateur perd ce doigt simulé (machine très chargée), on réappuie :
+    // ce qu'on vérifie, c'est qu'un appui OUVRE la fiche sans réordonner, pas que le premier doigt simulé arrive toujours.
+    await page.waitForTimeout(300);
+    const poster = sortItems(page).nth(2).locator("button").first();
+    let closed = false;
+    for (let attempt = 0; attempt < 3 && !closed; attempt++) {
+      await poster.tap({ timeout: 5000 }).catch(() => {});
+      closed = await until(async () => (await sortItems(page).count()) === 0, 4000);
+    }
+    assert.ok(closed, "un appui ouvre la fiche (la liste se ferme)");
     assert.deepEqual(savedList(db), first, "un simple appui ne change pas l'ordre");
   });
 

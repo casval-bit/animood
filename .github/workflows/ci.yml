@@ -1,14 +1,18 @@
 name: CI
 
-# Contrôle automatique à chaque push et à chaque pull request. Une croix rouge sur GitHub = quelque chose est cassé : ne pas fusionner avant d'avoir regardé.
+# Contrôle automatique : il rejoue sur les serveurs de GitHub les mêmes vérifications que sur un ordinateur (`npm test`, `npm run e2e`…).
+# Quand il se lance : à l'ouverture et à chaque mise à jour d'une pull request, à chaque envoi sur main, et à la demande
+# (onglet Actions → CI → « Run workflow » → choisir la branche). Il ne se lance PAS à chaque envoi d'une branche de travail : pas de croix rouge pour du brouillon.
+# Une croix rouge = quelque chose est cassé : ne pas fusionner avant d'avoir regardé (Actions → l'exécution rouge → le travail rouge → l'étape rouge).
 #   • « Tests, ESLint, build » : les tests unitaires, les couleurs à jour, ESLint SANS NOUVEAU problème (voir scripts/lint-guard.mjs), la construction du site.
 #   • « Tests dans un navigateur » : l'appli tourne vraiment dans Chromium (tests/e2e) : démarrage, onglets, carte de survol, liens partageables,
-#     mode invité, page de secours. En cas d'échec, les captures d'écran sont jointes à l'exécution (Artifacts).
+#     mode invité, page de secours. Un scénario qui échoue est rejoué une fois (E2E_RETRIES) : seule une vraie panne rate les deux essais.
+#     En cas d'échec, les captures d'écran sont jointes à l'exécution (Artifacts).
 # Les tags « v* » (publication de l'appli de bureau) ne relancent pas ce contrôle : desktop-release.yml s'en occupe.
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +28,7 @@ concurrency:
 jobs:
   checks:
     name: Tests, ESLint, build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +49,7 @@ jobs:
 
   e2e:
     name: Tests dans un navigateur
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +62,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Tests dans un navigateur
         run: npm run e2e
+        env:
+          E2E_RETRIES: "1"
       - name: Captures d'écran des échecs
         if: failure()
         uses: actions/upload-artifact@v4

@@ -98,7 +98,7 @@ Ouvre `http://localhost:5173`. Aucune config nécessaire : la clé Supabase pré
 | `electron/` | L'appli de bureau (Windows / Mac / Linux) |
 | `scripts/` + `run_*.bat` | Scripts de synchronisation du catalogue d'animés |
 | `supabase/` | Schémas SQL et règles de sécurité de la base |
-| `.github/workflows/` | Synchros automatiques et compilation de l'appli de bureau |
+| `.github/workflows/` | Synchros automatiques, compilation de l'appli de bureau et contrôle automatique des pull requests (`ci.yml`) |
 | `docs/` | Notes internes : [publication et maintenance](docs/MAINTENANCE.md), [palettes de couleurs](docs/PALETTES.md), Microsoft Store, Moodboard |
 
 Les branches `animood-v.XX` sont les anciennes versions ; la version actuelle est sur **`main`**.
