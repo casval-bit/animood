@@ -3,6 +3,7 @@
 import { chromium } from "playwright";
 import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
+import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -40,18 +41,34 @@ export function buildSite(outDir) {
   if (r.status !== 0) throw new Error("la construction du site a échoué :\n" + (r.stdout || "") + (r.stderr || ""));
 }
 
-/** Sert le site construit (vite preview : toute adresse inconnue renvoie l'appli, comme /anime/7 en ligne). */
+/** Vrai si l'adresse répond « 200 ». Connexion locale directe (ni fetch ni proxy), sans rien laisser ouvert. */
+const answers = (url) => new Promise((resolve) => {
+  const req = http.get(url, { agent: false, timeout: 2000 }, (res) => { res.resume(); resolve(res.statusCode === 200); });
+  req.on("timeout", () => req.destroy());
+  req.on("error", () => resolve(false));
+});
+
+/**
+ * Sert le site construit (vite preview : toute adresse inconnue renvoie l'appli, comme /anime/7 en ligne).
+ * On ne lit PAS le texte de vite pour savoir s'il est prêt : sur GitHub (variable CI) il est coloré, « Local » y est coupé par des codes de
+ * couleur, et un test sur ce mot n'aboutissait jamais (60 s perdues, puis le contrôle restait bloqué jusqu'à la limite de 20 min). On interroge
+ * l'adresse jusqu'à ce qu'elle réponde. Si vite s'arrête ou ne répond pas à temps, on l'éteint et on le dit : sinon le test ne se termine jamais.
+ */
 export async function serve(outDir) {
   const port = await freePort();
-  const proc = spawn(process.execPath, [VITE, "preview", "--outDir", outDir, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, BROWSER: "none" } });
-  let out = "";
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("vite preview ne démarre pas\n" + out)), 60000);
-    const on = (d) => { out += d; if (/Local:/.test(out)) { clearTimeout(timer); resolve(); } };
-    proc.stdout.on("data", on); proc.stderr.on("data", on);
-    proc.on("exit", (c) => reject(new Error("vite preview s'est arrêté (" + c + ")\n" + out)));
-  });
-  return { url: `http://127.0.0.1:${port}`, stop: () => proc.kill() };
+  const url = `http://127.0.0.1:${port}`;
+  const env = { ...process.env, BROWSER: "none", NO_COLOR: "1" };   // NO_COLOR : messages de vite lisibles dans le journal
+  delete env.FORCE_COLOR;
+  const proc = spawn(process.execPath, [VITE, "preview", "--outDir", outDir, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], env });
+  let out = "", exited = null;
+  proc.stdout.on("data", (d) => { out += d; }); proc.stderr.on("data", (d) => { out += d; });
+  proc.on("exit", (code, signal) => { exited = code ?? signal ?? "?"; });
+  const up = await until(async () => exited !== null || (await answers(url + "/")), 60000);
+  if (exited !== null || !up) {
+    proc.kill();
+    throw new Error(exited !== null ? `vite preview s'est arrêté (${exited})\n${out}` : `vite preview ne répond pas sur ${url}\n${out}`);
+  }
+  return { url, stop: () => proc.kill() };
 }
 
 /**

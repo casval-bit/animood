@@ -61,6 +61,8 @@ jobs:
       - name: Installer Chromium
         run: npx playwright install --with-deps chromium
       - name: Tests dans un navigateur
+        # Les 33 scénarios durent quelques minutes : au-delà de 12, l'étape est arrêtée (et les captures jointes) au lieu d'attendre les 20 minutes du travail
+        timeout-minutes: 12
         run: npm run e2e
         env:
           E2E_RETRIES: "1"
